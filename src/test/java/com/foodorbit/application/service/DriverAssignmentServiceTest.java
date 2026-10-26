@@ -3,7 +3,9 @@ package com.foodorbit.application.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -127,5 +129,27 @@ class DriverAssignmentServiceTest {
 			    List.of(driver), 0, 0, 5, 2);
 		assertNull(secondOrderDriver);
 		assertSame(driver, firstOrderDriver);
+	}
+	@Test
+	void testRejectsNullStrategy() {
+		assertThrows(IllegalArgumentException.class, () -> {
+		    new DriverAssignmentService(null);
+		});
+	}
+	@Test
+	void testAssignDriverWithNullList() {
+		DriverAssignmentService service =
+			    new DriverAssignmentService(new NearestDriverStrategy());
+		Driver result = service.assignDriver(null, 0, 0, 5, 2);
+		assertNull(result);
+	}
+	@Test
+	void testAssignDriverWithNullElement() {
+		DriverAssignmentService service =
+			    new DriverAssignmentService(new NearestDriverStrategy());
+		List<Driver> drivers = new ArrayList<>();
+		drivers.add(null);
+		Driver result = service.assignDriver(drivers, 0, 0, 5, 2);
+		assertNull(result);
 	}
 }
