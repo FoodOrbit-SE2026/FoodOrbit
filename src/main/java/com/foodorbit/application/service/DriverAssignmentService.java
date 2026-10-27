@@ -1,5 +1,7 @@
 package com.foodorbit.application.service;
 import java.util.List;
+import com.foodorbit.domain.order.OrderType;
+import com.foodorbit.application.strategy.DriverStrategyFactory;
 import java.util.ArrayList;
 
 import com.foodorbit.domain.driver.Driver;
@@ -42,6 +44,32 @@ public class DriverAssignmentService {
 
 		    return selectedDriver;
 		}
+
+public Driver assignDriverByOrderType(
+        List<Driver> drivers,
+        double pickupX,
+        double pickupY,
+        double deliveryDistanceKm,
+        double orderWeightKg,
+        OrderType orderType,
+        boolean containsIceCream) {
+
+    DriverStrategyFactory factory = new DriverStrategyFactory();
+
+    DriverSelectionStrategy selectedStrategy =
+            factory.getStrategy(orderType, containsIceCream);
+
+    DriverAssignmentService assignmentService =
+            new DriverAssignmentService(selectedStrategy);
+
+    return assignmentService.assignDriver(
+            drivers,
+            pickupX,
+            pickupY,
+            deliveryDistanceKm,
+            orderWeightKg);
+}
+
 }
 	
 

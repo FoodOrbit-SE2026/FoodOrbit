@@ -1,5 +1,4 @@
 package com.foodorbit.application.service;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -17,6 +16,8 @@ import com.foodorbit.domain.driver.CarDriver;
 import com.foodorbit.domain.driver.Driver;
 import com.foodorbit.domain.driver.DriverStatus;
 import com.foodorbit.domain.driver.ElectricVehicleDriver;
+import com.foodorbit.domain.driver.MotorcycleDriver;
+import com.foodorbit.domain.order.OrderType;
 class DriverAssignmentServiceTest {
 
 	@Test
@@ -152,4 +153,99 @@ class DriverAssignmentServiceTest {
 		Driver result = service.assignDriver(drivers, 0, 0, 5, 2);
 		assertNull(result);
 	}
+
+@Test
+void testStandardOrderSelectsNearestDriver() {
+
+    CarDriver nearDriver = new CarDriver(
+            20, "Near Driver", "0590000020", 1, 1);
+
+    CarDriver farDriver = new CarDriver(
+            21, "Far Driver", "0590000021", 5, 5);
+
+    DriverAssignmentService service =
+            new DriverAssignmentService(
+                    new NearestDriverStrategy());
+
+    Driver selectedDriver = service.assignDriverByOrderType(
+            List.of(nearDriver, farDriver),
+            0, 0,
+            5, 2,
+            OrderType.STANDARD,
+            false);
+
+    assertSame(nearDriver, selectedDriver);
+    assertEquals(DriverStatus.BUSY, nearDriver.getStatus());
+}
+
+@Test
+void testExpressOrderSelectsFastestDriver() {
+
+    BicycleDriver nearDriver = new BicycleDriver(
+            22, "Near Bicycle", "0590000022", 2, 0);
+
+    MotorcycleDriver fastDriver = new MotorcycleDriver(
+            23, "Fast Motorcycle", "0590000023", 3, 0);
+
+    DriverAssignmentService service =
+            new DriverAssignmentService(
+                    new NearestDriverStrategy());
+
+    Driver selectedDriver = service.assignDriverByOrderType(
+            List.of(nearDriver, fastDriver),
+            0, 0,
+            5, 2,
+            OrderType.EXPRESS,
+            false);
+
+    assertSame(fastDriver, selectedDriver);
+    assertEquals(DriverStatus.BUSY, fastDriver.getStatus());
+}
+
+@Test
+void testIceCreamOrderSelectsFastestDriver() {
+
+    BicycleDriver nearDriver = new BicycleDriver(
+            24, "Near Bicycle", "0590000024", 2, 0);
+
+    MotorcycleDriver fastDriver = new MotorcycleDriver(
+            25, "Fast Motorcycle", "0590000025", 3, 0);
+
+    DriverAssignmentService service =
+            new DriverAssignmentService(
+                    new NearestDriverStrategy());
+
+    Driver selectedDriver = service.assignDriverByOrderType(
+            List.of(nearDriver, fastDriver),
+            0, 0,
+            5, 2,
+            OrderType.STANDARD,
+            true);
+
+    assertSame(fastDriver, selectedDriver);
+    assertEquals(DriverStatus.BUSY, fastDriver.getStatus());
+    assertEquals(DriverStatus.AVAILABLE, nearDriver.getStatus());
+}
+
+@Test
+void testAssignDriverByOrderTypeRejectsNullType() {
+
+    CarDriver driver = new CarDriver(
+            26, "Test Driver", "0590000026", 1, 1);
+
+    DriverAssignmentService service =
+            new DriverAssignmentService(
+                    new NearestDriverStrategy());
+
+    assertThrows(IllegalArgumentException.class, () ->
+            service.assignDriverByOrderType(
+                    List.of(driver),
+                    0, 0,
+                    5, 2,
+                    null,
+                    false));
+
+    assertEquals(DriverStatus.AVAILABLE, driver.getStatus());
+}
+
 }
