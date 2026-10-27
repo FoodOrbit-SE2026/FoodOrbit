@@ -20,27 +20,22 @@ public class OrderTypeValidator {
                     "Clock cannot be null.");
         }
 
-        switch (orderType) {
 
-            case STANDARD:
-            case EXPRESS:
-                if (scheduledDeliveryTime != null) {
-                    throw new IllegalArgumentException(
-                            "Only scheduled orders can have a delivery time.");
-                }
-                break;
+if (orderType == OrderType.SCHEDULED) {
 
-            case SCHEDULED:
-                if (scheduledDeliveryTime == null
-                        || !scheduledDeliveryTime.isAfter(
-                                LocalDateTime.now(clock))) {
+    if (scheduledDeliveryTime == null
+            || !scheduledDeliveryTime.isAfter(
+                    LocalDateTime.now(clock))) {
 
-                    throw new IllegalArgumentException(
-                            "Scheduled delivery time must be in the future.");
-                }
-                break;
+        throw new IllegalArgumentException(
+                "Scheduled delivery time must be in the future.");
+    }
 
-           
-        }
+} else if (scheduledDeliveryTime != null) {
+
+    throw new IllegalArgumentException(
+            "Only scheduled orders can have a delivery time.");
+}
+
     }
 }
