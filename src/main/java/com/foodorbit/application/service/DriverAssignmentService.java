@@ -133,7 +133,15 @@ public Driver assignDriverByOrderType(
             deliveryDistanceKm,
             orderWeightKg);
 }
+public String getAssignmentReason(
+        OrderType orderType,
+        boolean containsIceCream) {
 
+    DriverStrategyFactory factory =
+            new DriverStrategyFactory();
+
+    return factory.getSelectionReason(
+            orderType, containsIceCream);
 }
-	
+}
 

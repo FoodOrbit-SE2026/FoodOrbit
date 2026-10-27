@@ -247,5 +247,33 @@ void testAssignDriverByOrderTypeRejectsNullType() {
 
     assertEquals(DriverStatus.AVAILABLE, driver.getStatus());
 }
+@Test
+void expressOrderAssignmentReasonIsCorrect() {
 
+    DriverAssignmentService service =
+            new DriverAssignmentService(
+                    new NearestDriverStrategy());
+
+    String reason = service.getAssignmentReason(
+            OrderType.EXPRESS, false);
+
+    assertEquals(
+            "Express order: fastest delivery preferred",
+            reason);
 }
+@Test
+void expressIceCreamAssignmentReasonIsCorrect() {
+
+    DriverAssignmentService service =
+            new DriverAssignmentService(
+                    new NearestDriverStrategy());
+
+    String reason = service.getAssignmentReason(
+            OrderType.EXPRESS, true);
+
+    assertEquals(
+            "Express order with ice cream: fastest delivery preferred",
+            reason);
+}
+}
+
