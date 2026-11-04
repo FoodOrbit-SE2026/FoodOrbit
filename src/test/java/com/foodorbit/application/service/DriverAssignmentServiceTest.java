@@ -1,5 +1,9 @@
 package com.foodorbit.application.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import com.foodorbit.domain.model.Order;
+import com.foodorbit.domain.model.Customer;
+import com.foodorbit.domain.model.Restaurant;
+import com.foodorbit.domain.model.OrderStatus;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -274,6 +278,103 @@ void expressIceCreamAssignmentReasonIsCorrect() {
     assertEquals(
             "Express order with ice cream: fastest delivery preferred",
             reason);
+}
+@Test
+void testAssignDriverToReadyOrder() {
+
+    Customer customer = new Customer(
+            "C1", "Sara", "123456");
+
+    Restaurant restaurant = new Restaurant(
+            "R1", "FoodOrbit Restaurant",
+            true, true, 0.0, 5.0);
+
+    Order order = new Order(
+            "O1", customer, restaurant, "Nablus");
+
+    order.setStatus(OrderStatus.CONFIRMED);
+    order.setStatus(OrderStatus.PREPARING);
+    order.setStatus(OrderStatus.READY);
+
+    CarDriver driver = new CarDriver(
+            30, "Test Driver", "0590000030", 1, 1);
+
+    DriverAssignmentService service =
+            new DriverAssignmentService(
+                    new NearestDriverStrategy());
+
+    Driver selectedDriver = service.assignDriverToOrder(
+            order,
+            List.of(driver),
+            0, 0,
+            5, 2,
+            false);
+
+    assertSame(driver, selectedDriver);
+    assertSame(driver, order.getAssignedDriver());
+    assertEquals(DriverStatus.BUSY, driver.getStatus());
+}
+@Test
+void testCannotAssignDriverToPendingOrder() {
+
+    Customer customer = new Customer(
+            "C2", "Ahmad", "123456");
+
+    Restaurant restaurant = new Restaurant(
+            "R2", "Test Restaurant",
+            true, true, 0.0, 5.0);
+
+    Order order = new Order(
+            "O2", customer, restaurant, "Nablus");
+
+    CarDriver driver = new CarDriver(
+            31, "Test Driver", "0590000031", 1, 1);
+
+    DriverAssignmentService service =
+            new DriverAssignmentService(
+                    new NearestDriverStrategy());
+
+    assertThrows(IllegalStateException.class, () ->
+            service.assignDriverToOrder(
+                    order, List.of(driver),
+                    0, 0, 5, 2, false));
+
+    assertNull(order.getAssignedDriver());
+    assertEquals(DriverStatus.AVAILABLE, driver.getStatus());
+}
+@Test
+void testCannotAssignTwoDriversToSameOrder() {
+
+    Customer customer = new Customer("C3", "Lina", "123456");
+
+    Restaurant restaurant = new Restaurant(
+            "R3", "Test Restaurant", true, true, 0.0, 5.0);
+
+    Order order = new Order(
+            "O3", customer, restaurant, "Nablus");
+
+    order.setStatus(OrderStatus.CONFIRMED);
+    order.setStatus(OrderStatus.PREPARING);
+    order.setStatus(OrderStatus.READY);
+
+    CarDriver driver1 = new CarDriver(
+            32, "Driver One", "0590000032", 1, 1);
+
+    CarDriver driver2 = new CarDriver(
+            33, "Driver Two", "0590000033", 2, 2);
+
+    DriverAssignmentService service =
+            new DriverAssignmentService(new NearestDriverStrategy());
+
+    service.assignDriverToOrder(
+            order, List.of(driver1), 0, 0, 5, 2, false);
+
+    assertThrows(IllegalStateException.class, () ->
+            service.assignDriverToOrder(
+                    order, List.of(driver2), 0, 0, 5, 2, false));
+
+    assertSame(driver1, order.getAssignedDriver());
+    assertEquals(DriverStatus.AVAILABLE, driver2.getStatus());
 }
 }
 

@@ -41,4 +41,30 @@ public class CashPaymentServiceTest {
         assertThrows(IllegalArgumentException.class,
                 () -> paymentService.processPayment(-10, 20));
     }
+    @Test
+    void paymentWithNaNAmount() {
+        assertThrows(IllegalArgumentException.class,
+                () -> paymentService.processPayment(Double.NaN, 50));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> paymentService.processPayment(50, Double.NaN));
+    }
+    @Test
+    void paymentWithInfinityAmount() {
+        assertThrows(IllegalArgumentException.class,
+                () -> paymentService.processPayment(
+                        Double.POSITIVE_INFINITY, 50));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> paymentService.processPayment(
+                        50, Double.POSITIVE_INFINITY));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> paymentService.processPayment(
+                        Double.NEGATIVE_INFINITY, 50));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> paymentService.processPayment(
+                        50, Double.NEGATIVE_INFINITY));
+    } 
 }

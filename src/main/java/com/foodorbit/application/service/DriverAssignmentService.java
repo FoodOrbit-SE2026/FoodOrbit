@@ -1,5 +1,6 @@
 
 package com.foodorbit.application.service;
+import com.foodorbit.domain.model.Order;
 import java.util.List;
 import com.foodorbit.domain.order.OrderType;
 import com.foodorbit.application.strategy.DriverStrategyFactory;
@@ -142,6 +143,42 @@ public String getAssignmentReason(
 
     return factory.getSelectionReason(
             orderType, containsIceCream);
+}
+public Driver assignDriverToOrder(
+        Order order,
+        List<Driver> drivers,
+        double pickupX,
+        double pickupY,
+        double deliveryDistanceKm,
+        double orderWeightKg,
+        boolean containsIceCream) {
+
+    if (order == null) {
+        throw new IllegalArgumentException("Order cannot be null");
+    }
+
+    if (order.getStatus() != com.foodorbit.domain.model.OrderStatus.READY) {
+        throw new IllegalStateException("Order must be READY");
+    }
+
+    if (order.getAssignedDriver() != null) {
+        throw new IllegalStateException("Order already has a driver");
+    }
+
+    Driver driver = assignDriverByOrderType(
+            drivers,
+            pickupX,
+            pickupY,
+            deliveryDistanceKm,
+            orderWeightKg,
+            order.getOrderType(),
+            containsIceCream);
+
+    if (driver != null) {
+        order.assignDriver(driver);
+    }
+
+    return driver;
 }
 }
 
