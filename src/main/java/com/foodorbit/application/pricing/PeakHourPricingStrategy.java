@@ -1,3 +1,4 @@
+
 package com.foodorbit.application.pricing;
 
 public class PeakHourPricingStrategy implements PricingStrategy {
@@ -5,10 +6,10 @@ public class PeakHourPricingStrategy implements PricingStrategy {
     private final double peakMultiplier;
 
     public PeakHourPricingStrategy(double peakMultiplier) {
-        if (peakMultiplier < 1.0) {
+
+        if (!Double.isFinite(peakMultiplier) || peakMultiplier < 1.0) {
             throw new IllegalArgumentException(
-                "Peak multiplier must be at least 1.0"
-            );
+                    "Peak multiplier must be finite and at least 1.0");
         }
 
         this.peakMultiplier = peakMultiplier;
@@ -17,12 +18,18 @@ public class PeakHourPricingStrategy implements PricingStrategy {
     @Override
     public double calculatePrice(double basePrice) {
 
-        if (basePrice < 0) {
+        if (!Double.isFinite(basePrice) || basePrice < 0) {
             throw new IllegalArgumentException(
-                "Base price cannot be negative"
-            );
+                    "Base price must be a finite non-negative number");
         }
 
-        return basePrice * peakMultiplier;
+        double finalPrice = basePrice * peakMultiplier;
+
+        if (!Double.isFinite(finalPrice)) {
+            throw new IllegalArgumentException(
+                    "Calculated price is too large");
+        }
+
+        return finalPrice;
     }
 }

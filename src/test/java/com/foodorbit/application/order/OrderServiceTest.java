@@ -744,4 +744,21 @@ void shouldRejectAddingUnavailableItemAfterOrderIsRegistered() {
 
     	    assertFalse(result);
     	}
+
+@Test
+void shouldRejectNullOrderForCashPayment() {
+
+    OrderService service = new OrderService();
+
+    IllegalArgumentException exception = assertThrows(
+        IllegalArgumentException.class,
+        () -> service.processCashPayment(null, null, 100.0)
+    );
+
+    assertEquals(
+        "Order cannot be null",
+        exception.getMessage()
+    );
+}
+
 }

@@ -1,3 +1,4 @@
+
 package com.foodorbit.application.strategy;
 
 import java.util.List;
@@ -6,29 +7,46 @@ import com.foodorbit.domain.driver.Driver;
 
 public class NearestDriverStrategy implements DriverSelectionStrategy {
 
-	@Override
-	public Driver selectDriver(List<Driver> eligibleDrivers, double pickupX, double pickupY) {
-		
-		if (eligibleDrivers == null || eligibleDrivers.isEmpty()) {
-		    return null;
-		}
+    @Override
+    public Driver selectDriver(
+            List<Driver> eligibleDrivers,
+            double pickupX,
+            double pickupY) {
 
-		Driver nearestDriver = null;
-		double shortestDistance = Double.MAX_VALUE;
-		for (Driver driver : eligibleDrivers) {
+        if (!Double.isFinite(pickupX)
+                || !Double.isFinite(pickupY)) {
+            throw new IllegalArgumentException(
+                    "Pickup coordinates must be finite numbers");
+        }
 
-		    double dx = driver.getCurrentX() - pickupX;
-		    double dy = driver.getCurrentY() - pickupY;
+        if (eligibleDrivers == null || eligibleDrivers.isEmpty()) {
+            return null;
+        }
 
-		    double distance = Math.sqrt(dx * dx + dy * dy);
+        Driver nearestDriver = null;
+        double shortestDistance = Double.POSITIVE_INFINITY;
 
-		    if (distance < shortestDistance) {
-		        shortestDistance = distance;
-		        nearestDriver = driver;
-		    }
-		}
+        for (Driver driver : eligibleDrivers) {
 
-		return nearestDriver;
-	}
+            if (driver == null || !driver.isAvailable()) {
+                continue;
+            }
 
+            double distance = Math.hypot(
+                    driver.getCurrentX() - pickupX,
+                    driver.getCurrentY() - pickupY
+            );
+
+            if (!Double.isFinite(distance)) {
+                continue;
+            }
+
+            if (distance < shortestDistance) {
+                shortestDistance = distance;
+                nearestDriver = driver;
+            }
+        }
+
+        return nearestDriver;
+    }
 }

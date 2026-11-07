@@ -1,17 +1,29 @@
+
 package com.foodorbit.application.pricing;
 
 public class DeliveryFeeCalculator {
 
-    public double calculateDeliveryFee(double distanceKm, double ratePerKm) {
+    public double calculateDeliveryFee(
+            double distanceKm,
+            double ratePerKm) {
 
-        if (distanceKm < 0) {
-            throw new IllegalArgumentException("Distance cannot be negative");
+        if (!Double.isFinite(distanceKm) || distanceKm < 0) {
+            throw new IllegalArgumentException(
+                    "Distance must be a finite non-negative number");
         }
 
-        if (ratePerKm < 0) {
-            throw new IllegalArgumentException("Rate cannot be negative");
+        if (!Double.isFinite(ratePerKm) || ratePerKm < 0) {
+            throw new IllegalArgumentException(
+                    "Rate must be a finite non-negative number");
         }
 
-        return distanceKm * ratePerKm;
+        double deliveryFee = distanceKm * ratePerKm;
+
+        if (!Double.isFinite(deliveryFee)) {
+            throw new IllegalArgumentException(
+                    "Calculated delivery fee is too large");
+        }
+
+        return deliveryFee;
     }
 }

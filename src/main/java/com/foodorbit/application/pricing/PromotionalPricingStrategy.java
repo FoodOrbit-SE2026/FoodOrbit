@@ -1,3 +1,4 @@
+
 package com.foodorbit.application.pricing;
 
 public class PromotionalPricingStrategy implements PricingStrategy {
@@ -6,10 +7,12 @@ public class PromotionalPricingStrategy implements PricingStrategy {
 
     public PromotionalPricingStrategy(double discountPercentage) {
 
-        if (discountPercentage < 0 || discountPercentage > 100) {
+        if (!Double.isFinite(discountPercentage)
+                || discountPercentage < 0
+                || discountPercentage > 100) {
+
             throw new IllegalArgumentException(
-                "Discount percentage must be between 0 and 100"
-            );
+                    "Discount percentage must be between 0 and 100");
         }
 
         this.discountPercentage = discountPercentage;
@@ -18,12 +21,19 @@ public class PromotionalPricingStrategy implements PricingStrategy {
     @Override
     public double calculatePrice(double basePrice) {
 
-        if (basePrice < 0) {
+        if (!Double.isFinite(basePrice) || basePrice < 0) {
             throw new IllegalArgumentException(
-                "Base price cannot be negative"
-            );
+                    "Base price must be a finite non-negative number");
         }
 
-        return basePrice * (1 - discountPercentage / 100);
+        double finalPrice =
+                basePrice * (1 - discountPercentage / 100.0);
+
+        if (!Double.isFinite(finalPrice)) {
+            throw new IllegalArgumentException(
+                    "Calculated price is too large");
+        }
+
+        return finalPrice;
     }
 }

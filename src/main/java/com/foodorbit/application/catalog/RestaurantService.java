@@ -2,6 +2,7 @@
 package com.foodorbit.application.catalog;
 
 import java.util.ArrayList;
+import com.foodorbit.domain.model.Restaurant;
 import java.util.Collections;
 import java.util.List;
 

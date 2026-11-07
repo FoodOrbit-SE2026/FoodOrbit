@@ -1,3 +1,4 @@
+
 package com.foodorbit.application.pricing;
 
 public class ExpressPricingStrategy implements PricingStrategy {
@@ -6,10 +7,9 @@ public class ExpressPricingStrategy implements PricingStrategy {
 
     public ExpressPricingStrategy(double expressFee) {
 
-        if (expressFee < 0) {
+        if (!Double.isFinite(expressFee) || expressFee < 0) {
             throw new IllegalArgumentException(
-                "Express fee cannot be negative"
-            );
+                    "Express fee must be a finite non-negative number");
         }
 
         this.expressFee = expressFee;
@@ -18,12 +18,18 @@ public class ExpressPricingStrategy implements PricingStrategy {
     @Override
     public double calculatePrice(double basePrice) {
 
-        if (basePrice < 0) {
+        if (!Double.isFinite(basePrice) || basePrice < 0) {
             throw new IllegalArgumentException(
-                "Base price cannot be negative"
-            );
+                    "Base price must be a finite non-negative number");
         }
 
-        return basePrice + expressFee;
+        double finalPrice = basePrice + expressFee;
+
+        if (!Double.isFinite(finalPrice)) {
+            throw new IllegalArgumentException(
+                    "Calculated price is too large");
+        }
+
+        return finalPrice;
     }
 }

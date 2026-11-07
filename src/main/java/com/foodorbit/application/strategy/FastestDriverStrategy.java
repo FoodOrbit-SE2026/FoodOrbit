@@ -1,3 +1,4 @@
+
 package com.foodorbit.application.strategy;
 
 import java.util.List;
@@ -6,37 +7,56 @@ import com.foodorbit.domain.driver.Driver;
 
 public class FastestDriverStrategy implements DriverSelectionStrategy {
 
-	@Override
-	public Driver selectDriver(List<Driver> eligibleDrivers, double pickupX, double pickupY) {
-		// TODO Auto-generated method stub
-		if (eligibleDrivers == null || eligibleDrivers.isEmpty()) {
-		    return null;
-		}
+    @Override
+    public Driver selectDriver(
+            List<Driver> eligibleDrivers,
+            double pickupX,
+            double pickupY) {
 
-		Driver fastestDriver = null;
-		double shortestTime = Double.MAX_VALUE;
-		for (Driver driver : eligibleDrivers) {
+        if (!Double.isFinite(pickupX)
+                || !Double.isFinite(pickupY)) {
+            throw new IllegalArgumentException(
+                    "Pickup coordinates must be finite numbers");
+        }
 
-		    double speed = driver.getAverageSpeedKmH();
+        if (eligibleDrivers == null || eligibleDrivers.isEmpty()) {
+            return null;
+        }
 
-		    if (speed <= 0 || !Double.isFinite(speed)) {
-		        continue;
-		    }
+        Driver fastestDriver = null;
+        double shortestTime = Double.POSITIVE_INFINITY;
 
-		    double dx = driver.getCurrentX() - pickupX;
-		    double dy = driver.getCurrentY() - pickupY;
+        for (Driver driver : eligibleDrivers) {
 
-		    double distance = Math.sqrt(dx * dx + dy * dy);
+            if (driver == null || !driver.isAvailable()) {
+                continue;
+            }
 
-		    double time = distance / speed;
+            double speed = driver.getAverageSpeedKmH();
 
-		    if (time < shortestTime) {
-		        shortestTime = time;
-		        fastestDriver = driver;
-		    }
-		}
+            if (!Double.isFinite(speed) || speed <= 0) {
+                continue;
+            }
 
-		return fastestDriver;
-	}
+            double distance = Math.hypot(
+                    driver.getCurrentX() - pickupX,
+                    driver.getCurrentY() - pickupY
+            );
 
+            if (!Double.isFinite(distance)) {
+                continue;
+            }
+
+            double estimatedTime = distance / speed;
+
+            if (Double.isFinite(estimatedTime)
+                    && estimatedTime < shortestTime) {
+
+                shortestTime = estimatedTime;
+                fastestDriver = driver;
+            }
+        }
+
+        return fastestDriver;
+    }
 }
