@@ -68,6 +68,34 @@ public class MenuItemRepository {
     }
 
     /**
+     * Replaces an existing menu item while preserving its identifier.
+     *
+     * @param menuItem the updated menu item
+     */
+    public void update(MenuItem menuItem) {
+        if (menuItem == null) {
+            throw new IllegalArgumentException("Menu item cannot be null.");
+        }
+        for (int i = 0; i < menuItems.size(); i++) {
+            if (menuItems.get(i).getId().equals(menuItem.getId())) {
+                menuItems.set(i, menuItem);
+                return;
+            }
+        }
+        throw new IllegalArgumentException("Menu item not found.");
+    }
+
+    /**
+     * Removes a menu item by its identifier.
+     *
+     * @param id the menu item identifier
+     * @return true when an item was removed
+     */
+    public boolean deleteById(String id) {
+        return menuItems.removeIf(item -> item.getId().equals(id));
+    }
+
+    /**
      * Returns all saved menu items.
      *
      * @return an unmodifiable list of menu items

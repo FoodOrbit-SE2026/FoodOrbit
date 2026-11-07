@@ -1,4 +1,3 @@
-
 package com.foodorbit.presentation;
 
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -95,8 +94,37 @@ public class PaymentsPage extends VBox {
 
         updateRevenue.run();
 
+        // Payment action buttons
         Button collect = new Button("Collect Cash");
 
+        Button refund = new Button("Refund Payment");
+
+        // Update buttons according to selected payment status
+        Runnable updatePaymentActions = () -> {
+
+            AppStore.PaymentRecord selected =
+                    table.getSelectionModel().getSelectedItem();
+
+            boolean pendingCash = selected != null
+                    && "Pending".equals(selected.getStatus())
+                    && selected.method.toLowerCase().contains("cash");
+
+            boolean completed = selected != null
+                    && "Completed".equals(selected.getStatus());
+
+            collect.setDisable(!pendingCash);
+
+            refund.setDisable(!completed);
+        };
+
+        table.getSelectionModel().selectedItemProperty().addListener(
+                (obs, oldPayment, newPayment) ->
+                        updatePaymentActions.run()
+        );
+
+        updatePaymentActions.run();
+
+        // Collect Cash
         collect.setOnAction(e -> {
 
             AppStore.PaymentRecord p =
@@ -144,6 +172,8 @@ public class PaymentsPage extends VBox {
 
                     table.refresh();
 
+                    updatePaymentActions.run();
+
                 } catch (IllegalArgumentException
                         | IllegalStateException ex) {
 
@@ -152,8 +182,7 @@ public class PaymentsPage extends VBox {
             });
         });
 
-        Button refund = new Button("Refund Payment");
-
+        // Refund Payment
         refund.setOnAction(e -> {
 
             try {
@@ -163,6 +192,8 @@ public class PaymentsPage extends VBox {
                                 .getSelectedItem());
 
                 table.refresh();
+
+                updatePaymentActions.run();
 
             } catch (IllegalArgumentException
                     | IllegalStateException ex) {

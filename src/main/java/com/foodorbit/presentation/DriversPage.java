@@ -1,8 +1,9 @@
-
 package com.foodorbit.presentation;
 
 import com.foodorbit.domain.driver.Driver;
 import com.foodorbit.domain.driver.DriverStatus;
+import com.foodorbit.domain.driver.BicycleDriver;
+import com.foodorbit.domain.driver.CarDriver;
 import com.foodorbit.domain.driver.ElectricVehicleDriver;
 import com.foodorbit.domain.driver.MotorcycleDriver;
 
@@ -85,6 +86,10 @@ public class DriversPage extends VBox {
         TableColumn<Driver, String> statusCol =
                 column("Status", d -> statusText(d.getStatus()));
 
+        // Battery column
+        TableColumn<Driver, String> batteryCol =
+                column("Battery", this::batteryText);
+
         TableColumn<Driver, String> deliveriesCol =
                 column("Deliveries",
                         d -> String.valueOf(
@@ -97,6 +102,7 @@ public class DriversPage extends VBox {
                 typeCol,
                 locationCol,
                 statusCol,
+                batteryCol,
                 deliveriesCol
         );
 
@@ -226,15 +232,34 @@ public class DriversPage extends VBox {
 
     private String vehicleType(Driver driver) {
 
+        if (driver instanceof BicycleDriver) {
+            return "Bicycle";
+        }
         if (driver instanceof MotorcycleDriver) {
             return "Motorcycle";
         }
-
+        if (driver instanceof CarDriver) {
+            return "Car";
+        }
         if (driver instanceof ElectricVehicleDriver) {
             return "Electric Vehicle";
         }
-
         return "Other";
+    }
+
+    // Display battery level for electric vehicle drivers
+    private String batteryText(Driver driver) {
+
+        if (driver instanceof ElectricVehicleDriver) {
+
+            return String.format(
+                    java.util.Locale.ROOT,
+                    "%.0f%%",
+                    ((ElectricVehicleDriver) driver).getBatteryLevel()
+            );
+        }
+
+        return "N/A";
     }
 
     private String statusText(DriverStatus status) {
@@ -301,7 +326,7 @@ public class DriversPage extends VBox {
 
         ComboBox<String> typeBox = new ComboBox<>();
         typeBox.getItems().addAll(
-                "Motorcycle", "Electric Vehicle");
+                "Bicycle", "Motorcycle", "Car", "Electric Vehicle");
         typeBox.setValue("Motorcycle");
 
         GridPane form = new GridPane();
@@ -433,9 +458,9 @@ public class DriversPage extends VBox {
             double y = Double.parseDouble(
                     yField.getText().trim());
 
-            if ("Electric Vehicle".equals(
-                    typeBox.getValue())) {
+            String vehicleType = typeBox.getValue();
 
+            if ("Electric Vehicle".equals(vehicleType)) {
                 double battery = Double.parseDouble(
                         batteryField.getText().trim());
 
@@ -443,8 +468,15 @@ public class DriversPage extends VBox {
                         id, name, phone, x, y, battery);
             }
 
-            return new MotorcycleDriver(
-                    id, name, phone, x, y);
+            if ("Bicycle".equals(vehicleType)) {
+                return new BicycleDriver(id, name, phone, x, y);
+            }
+
+            if ("Car".equals(vehicleType)) {
+                return new CarDriver(id, name, phone, x, y);
+            }
+
+            return new MotorcycleDriver(id, name, phone, x, y);
         });
 
         dialog.showAndWait().ifPresent(driver -> {

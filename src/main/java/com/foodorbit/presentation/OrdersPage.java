@@ -1,4 +1,3 @@
-
 package com.foodorbit.presentation;
 
 import com.foodorbit.domain.driver.Driver;
@@ -26,16 +25,38 @@ public class OrdersPage extends VBox {
     private final TableView<AppStore.CustomerOrder> table =
             new TableView<>();
 
+    private final boolean managerView;
+
+    // Order action buttons
+    private Button assignButton;
+    private Button confirmedButton;
+    private Button preparingButton;
+    private Button readyButton;
+    private Button outButton;
+    private Button deliveredButton;
+    private Button cancelledButton;
+
     public OrdersPage() {
+        this(null);
+    }
+
+    /** Creates an order view limited to one customer's own orders. */
+    public OrdersPage(String customerUsername) {
+
+        this.managerView = customerUsername == null;
 
         setSpacing(18);
         setPadding(new Insets(15));
 
-        Label title = new Label("Orders Management");
+        Label title = new Label(
+                managerView ? "Orders Management" : "My Orders");
+
         title.getStyleClass().add("page-title");
 
-        Label subtitle = new Label(
-                "Manage orders, assign drivers and track deliveries");
+        Label subtitle = new Label(managerView
+                ? "Manage orders, assign drivers and track deliveries"
+                : "View your orders and follow their delivery progress");
+
         subtitle.getStyleClass().add("page-subtitle");
 
         TableColumn<AppStore.CustomerOrder, String> idCol =
@@ -47,26 +68,54 @@ public class OrdersPage extends VBox {
         TableColumn<AppStore.CustomerOrder, String> restaurantCol =
                 column("Restaurant", order -> order.restaurant);
 
+        // Order Type
+        TableColumn<AppStore.CustomerOrder, String> typeCol =
+                column(
+                        "Order Type",
+                        order -> order.getOrderType().name()
+                );
+
+        // Scheduled Delivery
+        TableColumn<AppStore.CustomerOrder, String> scheduledCol =
+                column(
+                        "Scheduled Delivery",
+                        order -> order.getScheduledDeliveryTime() == null
+                                ? "-"
+                                : order.getScheduledDeliveryTime()
+                                        .toString()
+                                        .replace('T', ' ')
+                );
+
         TableColumn<AppStore.CustomerOrder, String> totalCol =
-                column("Total",
-                        order -> String.format("₪%.2f", order.total));
+                column(
+                        "Total",
+                        order -> String.format("₪%.2f", order.total)
+                );
 
         TableColumn<AppStore.CustomerOrder, String> statusCol =
-                column("Status",
-                        AppStore.CustomerOrder::getStatus);
+                column(
+                        "Status",
+                        AppStore.CustomerOrder::getStatus
+                );
 
         TableColumn<AppStore.CustomerOrder, String> driverCol =
-                column("Assigned Driver",
-                        AppStore.CustomerOrder::getDriverName);
+                column(
+                        "Assigned Driver",
+                        AppStore.CustomerOrder::getDriverName
+                );
 
         TableColumn<AppStore.CustomerOrder, String> strategyCol =
-                column("Strategy",
-                        AppStore.CustomerOrder::getSelectionStrategy);
+                column(
+                        "Strategy",
+                        AppStore.CustomerOrder::getSelectionStrategy
+                );
 
         table.getColumns().addAll(
                 idCol,
                 customerCol,
                 restaurantCol,
+                typeCol,
+                scheduledCol,
                 totalCol,
                 statusCol,
                 driverCol,
@@ -76,7 +125,20 @@ public class OrdersPage extends VBox {
         table.setColumnResizePolicy(
                 TableView.CONSTRAINED_RESIZE_POLICY);
 
-        table.setItems(AppStore.get().orders());
+        if (managerView) {
+
+            table.setItems(AppStore.get().orders());
+
+        } else {
+
+            table.setItems(
+                    new javafx.collections.transformation.FilteredList<>(
+                            AppStore.get().orders(),
+                            order -> order.customer.equalsIgnoreCase(
+                                    customerUsername)
+                    )
+            );
+        }
 
         table.setPlaceholder(
                 new Label("No orders yet. Place an order from Restaurants."));
@@ -84,74 +146,234 @@ public class OrdersPage extends VBox {
         table.setPrefHeight(400);
         VBox.setVgrow(table, Priority.ALWAYS);
 
-        Button assignButton = new Button("Assign Driver");
+        if (managerView) {
 
-        assignButton.setStyle(
-                "-fx-background-color: #176b50;" +
-                "-fx-text-fill: white;" +
-                "-fx-font-weight: bold;" +
-                "-fx-padding: 10 16;" +
-                "-fx-background-radius: 9;");
+            // Assign Driver button
+            assignButton = new Button("Assign Driver");
 
-        assignButton.setOnAction(e -> assignDriver());
+            assignButton.setStyle(
+                    "-fx-background-color: #176b50;" +
+                    "-fx-text-fill: white;" +
+                    "-fx-font-weight: bold;" +
+                    "-fx-padding: 10 16;" +
+                    "-fx-background-radius: 9;");
 
-        Button confirmedButton = new Button("Confirmed");
-        Button preparingButton = new Button("Preparing");
-        Button outButton = new Button("Out for Delivery");
-        Button deliveredButton = new Button("Delivered");
-        Button cancelledButton = new Button("Cancelled");
-        Button detailsButton = new Button("View Details");
+            assignButton.setOnAction(e -> assignDriver());
 
-        confirmedButton.setOnAction(
-                e -> changeStatus("Confirmed"));
+            // Order status buttons
+            confirmedButton = new Button("Confirmed");
+            preparingButton = new Button("Preparing");
+            readyButton = new Button("Ready");
+            outButton = new Button("Out for Delivery");
+            deliveredButton = new Button("Delivered");
+            cancelledButton = new Button("Cancelled");
 
-        preparingButton.setOnAction(
-                e -> changeStatus("Preparing"));
+            Button detailsButton = new Button("View Details");
 
-        outButton.setOnAction(
-                e -> changeStatus("Out for Delivery"));
+            confirmedButton.setOnAction(
+                    e -> changeStatus("Confirmed"));
 
-        deliveredButton.setOnAction(
-                e -> changeStatus("Delivered"));
+            preparingButton.setOnAction(
+                    e -> changeStatus("Preparing"));
 
-        cancelledButton.setOnAction(
-                e -> changeStatus("Cancelled"));
+            readyButton.setOnAction(
+                    e -> changeStatus("Ready"));
 
-        detailsButton.setOnAction(e -> viewDetails());
+            outButton.setOnAction(
+                    e -> changeStatus("Out for Delivery"));
 
-        HBox actions = new HBox(
-                9,
-                assignButton,
-                confirmedButton,
-                preparingButton,
-                outButton,
-                deliveredButton,
-                cancelledButton,
-                detailsButton
+            deliveredButton.setOnAction(
+                    e -> changeStatus("Delivered"));
+
+            cancelledButton.setOnAction(
+                    e -> changeStatus("Cancelled"));
+
+            detailsButton.setOnAction(e -> viewDetails());
+
+            HBox actions = new HBox(
+                    9,
+                    assignButton,
+                    confirmedButton,
+                    preparingButton,
+                    readyButton,
+                    outButton,
+                    deliveredButton,
+                    cancelledButton,
+                    detailsButton
+            );
+
+            actions.setAlignment(Pos.CENTER_LEFT);
+
+            // Update buttons whenever the selected order changes
+            table.getSelectionModel().selectedItemProperty().addListener(
+                    (obs, oldOrder, newOrder) ->
+                            updateActionAvailability()
+            );
+
+            updateActionAvailability();
+
+            // Action hint
+            Label actionHint = new Label(
+                    "Select an order to see the actions allowed for its current status."
+            );
+
+            actionHint.getStyleClass().add("page-subtitle");
+
+            // Scrollable action buttons
+            javafx.scene.control.ScrollPane actionScroll =
+                    new javafx.scene.control.ScrollPane(actions);
+
+            actionScroll.setFitToHeight(true);
+
+            actionScroll.setHbarPolicy(
+                    javafx.scene.control.ScrollPane.ScrollBarPolicy.AS_NEEDED);
+
+            actionScroll.setVbarPolicy(
+                    javafx.scene.control.ScrollPane.ScrollBarPolicy.NEVER);
+
+            actionScroll.setStyle(
+                    "-fx-background-color: transparent;" +
+                    "-fx-background: transparent;");
+
+            getChildren().addAll(
+                    title,
+                    subtitle,
+                    table,
+                    actionHint,
+                    actionScroll
+            );
+
+        } else {
+
+            Button detailsButton =
+                    new Button("View Order Details");
+
+            detailsButton.setOnAction(e -> viewDetails());
+
+            Button cancelButton =
+                    new Button("Cancel Pending Order");
+
+            cancelButton.setOnAction(
+                    e -> cancelCustomerOrder());
+
+            HBox customerActions =
+                    new HBox(10, cancelButton, detailsButton);
+
+            customerActions.setAlignment(Pos.CENTER_RIGHT);
+
+            getChildren().addAll(
+                    title,
+                    subtitle,
+                    table,
+                    customerActions
+            );
+        }
+    }
+
+    /**
+     * Enables only actions that are valid for the selected order.
+     */
+    private void updateActionAvailability() {
+
+        if (!managerView || assignButton == null) {
+            return;
+        }
+
+        AppStore.CustomerOrder selected =
+                table.getSelectionModel().getSelectedItem();
+
+        String status = selected == null
+                ? ""
+                : selected.getStatus();
+
+        boolean hasDriver = selected != null
+                && selected.getAssignedDriver() != null;
+
+        assignButton.setDisable(
+                selected == null
+                || !"Confirmed".equals(status)
+                || hasDriver
         );
 
-        actions.setAlignment(Pos.CENTER_LEFT);
-
-        javafx.scene.control.ScrollPane actionScroll =
-                new javafx.scene.control.ScrollPane(actions);
-
-        actionScroll.setFitToHeight(true);
-        actionScroll.setHbarPolicy(
-                javafx.scene.control.ScrollPane.ScrollBarPolicy.AS_NEEDED);
-
-        actionScroll.setVbarPolicy(
-                javafx.scene.control.ScrollPane.ScrollBarPolicy.NEVER);
-
-        actionScroll.setStyle(
-                "-fx-background-color: transparent;" +
-                "-fx-background: transparent;");
-
-        getChildren().addAll(
-                title,
-                subtitle,
-                table,
-                actionScroll
+        confirmedButton.setDisable(
+                selected == null
+                || !"Pending".equals(status)
         );
+
+        preparingButton.setDisable(
+                selected == null
+                || !"Confirmed".equals(status)
+        );
+
+        readyButton.setDisable(
+                selected == null
+                || !"Preparing".equals(status)
+        );
+
+        outButton.setDisable(
+                selected == null
+                || !"Ready".equals(status)
+                || !hasDriver
+        );
+
+        deliveredButton.setDisable(
+                selected == null
+                || !"Out for Delivery".equals(status)
+        );
+
+        cancelledButton.setDisable(
+                selected == null
+                || !"Pending".equals(status)
+        );
+    }
+
+    private void cancelCustomerOrder() {
+
+        AppStore.CustomerOrder selected =
+                table.getSelectionModel().getSelectedItem();
+
+        if (selected == null) {
+            showMessage("Please select one of your orders first.");
+            return;
+        }
+
+        if (!"Pending".equals(selected.getStatus())) {
+            showMessage("Only pending orders can be cancelled.");
+            return;
+        }
+
+        Alert confirmation =
+                new Alert(Alert.AlertType.CONFIRMATION);
+
+        confirmation.setTitle("Cancel Order");
+
+        confirmation.setHeaderText(
+                "Cancel order " + selected.id + "?");
+
+        confirmation.setContentText(
+                "This action cannot be undone.");
+
+        confirmation.showAndWait().ifPresent(response -> {
+
+            if (response == ButtonType.OK) {
+
+                try {
+
+                    AppStore.get().changeOrderStatus(
+                            selected, "Cancelled");
+
+                    table.refresh();
+
+                    showMessage(
+                            "Your order has been cancelled.");
+
+                } catch (IllegalArgumentException
+                        | IllegalStateException ex) {
+
+                    showMessage(ex.getMessage());
+                }
+            }
+        });
     }
 
     private TableColumn<AppStore.CustomerOrder, String> column(
@@ -199,18 +421,24 @@ public class OrdersPage extends VBox {
         Dialog<AssignmentInput> dialog = new Dialog<>();
 
         dialog.setTitle("Assign Driver");
+
         dialog.setHeaderText(
                 "Select a strategy and enter delivery information");
 
         ButtonType assignType = new ButtonType(
-                "Assign", ButtonBar.ButtonData.OK_DONE);
+                "Assign",
+                ButtonBar.ButtonData.OK_DONE);
 
         dialog.getDialogPane()
                 .getButtonTypes()
                 .addAll(assignType, ButtonType.CANCEL);
 
         ComboBox<String> strategyBox = new ComboBox<>();
-        strategyBox.getItems().addAll("Nearest", "Fastest");
+
+        strategyBox.getItems().addAll(
+                "Nearest",
+                "Fastest");
+
         strategyBox.setValue("Nearest");
 
         TextField pickupXField = new TextField("0");
@@ -219,24 +447,40 @@ public class OrdersPage extends VBox {
         TextField weightField = new TextField("2");
 
         GridPane form = new GridPane();
+
         form.setHgap(12);
         form.setVgap(12);
         form.setPadding(new Insets(15));
 
-        form.addRow(0,
-                new Label("Selection Strategy:"), strategyBox);
+        form.addRow(
+                0,
+                new Label("Selection Strategy:"),
+                strategyBox
+        );
 
-        form.addRow(1,
-                new Label("Restaurant X (km):"), pickupXField);
+        form.addRow(
+                1,
+                new Label("Restaurant X (km):"),
+                pickupXField
+        );
 
-        form.addRow(2,
-                new Label("Restaurant Y (km):"), pickupYField);
+        form.addRow(
+                2,
+                new Label("Restaurant Y (km):"),
+                pickupYField
+        );
 
-        form.addRow(3,
-                new Label("Delivery Distance (km):"), distanceField);
+        form.addRow(
+                3,
+                new Label("Delivery Distance (km):"),
+                distanceField
+        );
 
-        form.addRow(4,
-                new Label("Order Weight (kg):"), weightField);
+        form.addRow(
+                4,
+                new Label("Order Weight (kg):"),
+                weightField
+        );
 
         dialog.getDialogPane().setContent(form);
 
@@ -277,11 +521,13 @@ public class OrdersPage extends VBox {
 
                         showMessage(
                                 "Please enter valid numeric values.");
+
                         event.consume();
 
                     } catch (IllegalArgumentException ex) {
 
                         showMessage(ex.getMessage());
+
                         event.consume();
                     }
                 });
@@ -294,10 +540,14 @@ public class OrdersPage extends VBox {
 
             return new AssignmentInput(
                     strategyBox.getValue(),
-                    Double.parseDouble(pickupXField.getText().trim()),
-                    Double.parseDouble(pickupYField.getText().trim()),
-                    Double.parseDouble(distanceField.getText().trim()),
-                    Double.parseDouble(weightField.getText().trim())
+                    Double.parseDouble(
+                            pickupXField.getText().trim()),
+                    Double.parseDouble(
+                            pickupYField.getText().trim()),
+                    Double.parseDouble(
+                            distanceField.getText().trim()),
+                    Double.parseDouble(
+                            weightField.getText().trim())
             );
         });
 
@@ -316,6 +566,9 @@ public class OrdersPage extends VBox {
                         );
 
                 table.refresh();
+
+                // Refresh available actions after assigning driver
+                updateActionAvailability();
 
                 showMessage(
                         "Driver assigned successfully!\n\n" +
@@ -347,9 +600,13 @@ public class OrdersPage extends VBox {
         try {
 
             AppStore.get().changeOrderStatus(
-                    selected, newStatus);
+                    selected,
+                    newStatus);
 
             table.refresh();
+
+            // Refresh available actions after changing order status
+            updateActionAvailability();
 
             showMessage(
                     "Order " + selected.id +
@@ -387,6 +644,13 @@ public class OrdersPage extends VBox {
                 "\nRestaurant: " + order.restaurant +
                 "\nItems: " + String.join(", ", order.items) +
                 "\nPayment: " + order.paymentMethod +
+                "\nOrder Type: " + order.getOrderType() +
+                "\nScheduled Delivery: " +
+                (order.getScheduledDeliveryTime() == null
+                        ? "Not scheduled"
+                        : order.getScheduledDeliveryTime()
+                                .toString()
+                                .replace('T', ' ')) +
                 "\nTotal: ₪" + String.format("%.2f", order.total) +
                 "\nStatus: " + order.getStatus() +
                 "\nAssigned Driver: " + driverInfo +
@@ -402,6 +666,7 @@ public class OrdersPage extends VBox {
         alert.setTitle("FoodOrbit");
         alert.setHeaderText(null);
         alert.setContentText(message);
+
         alert.showAndWait();
     }
 

@@ -1,4 +1,3 @@
-
 package com.foodorbit.presentation;
 
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -14,11 +13,17 @@ public class NotificationsPage extends VBox {
             new TableView<>();
 
     public NotificationsPage() {
+        this(null);
+    }
+
+    /** Creates a notification view, optionally restricted to one customer. */
+    public NotificationsPage(String customerUsername) {
 
         setSpacing(18);
         setPadding(new Insets(15));
 
-        Label title = new Label("Notifications");
+        boolean managerView = customerUsername == null;
+        Label title = new Label(managerView ? "Notifications" : "My Notifications");
         title.getStyleClass().add("page-title");
 
         Label subtitle = new Label(
@@ -89,7 +94,7 @@ public class NotificationsPage extends VBox {
         FilteredList<AppStore.NotificationRecord> filtered =
                 new FilteredList<>(
                         AppStore.get().notifications(),
-                        n -> true
+                        n -> managerView || n.recipient.equalsIgnoreCase(customerUsername)
                 );
 
         table.setItems(filtered);
@@ -174,8 +179,9 @@ public class NotificationsPage extends VBox {
 
             for (AppStore.NotificationRecord notification :
                     AppStore.get().notifications()) {
-
-                notification.setRead(true);
+                if (managerView || notification.recipient.equalsIgnoreCase(customerUsername)) {
+                    notification.setRead(true);
+                }
             }
 
             updateFilter.run();
@@ -209,9 +215,9 @@ public class NotificationsPage extends VBox {
             long unreadCount =
                     AppStore.get().notifications()
                             .stream()
-                            .filter(n ->
-                                    n.getStatus()
-                                            .equals("Unread"))
+                            .filter(n -> managerView
+                                    || n.recipient.equalsIgnoreCase(customerUsername))
+                            .filter(n -> n.getStatus().equals("Unread"))
                             .count();
 
             unreadLabel.setText(
@@ -247,8 +253,9 @@ public class NotificationsPage extends VBox {
 
             for (AppStore.NotificationRecord notification :
                     AppStore.get().notifications()) {
-
-                notification.setRead(true);
+                if (managerView || notification.recipient.equalsIgnoreCase(customerUsername)) {
+                    notification.setRead(true);
+                }
             }
 
             updateFilter.run();

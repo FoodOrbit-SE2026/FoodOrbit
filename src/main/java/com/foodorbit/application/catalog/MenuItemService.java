@@ -55,6 +55,16 @@ public class MenuItemService {
         menuItemRepository.save(menuItem);
     }
 
+    /** Updates a menu item that is already registered. */
+    public void updateMenuItem(MenuItem menuItem) {
+        menuItemRepository.update(menuItem);
+    }
+
+    /** Removes a menu item from the catalog. */
+    public boolean deleteMenuItem(String id) {
+        return menuItemRepository.deleteById(id);
+    }
+
     /**
      * Returns all menu items.
      *

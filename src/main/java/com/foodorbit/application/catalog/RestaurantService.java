@@ -56,6 +56,16 @@ public class RestaurantService {
         restaurantRepository.save(restaurant);
     }
 
+    /** Updates a restaurant that is already registered. */
+    public void updateRestaurant(Restaurant restaurant) {
+        restaurantRepository.update(restaurant);
+    }
+
+    /** Removes a restaurant from the catalog. */
+    public boolean deleteRestaurant(String id) {
+        return restaurantRepository.deleteById(id);
+    }
+
     /**
      * Returns all restaurants registered in the system.
      *

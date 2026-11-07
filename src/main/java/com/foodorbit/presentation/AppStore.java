@@ -1,10 +1,20 @@
-
 package com.foodorbit.presentation;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.time.Clock;
+import java.time.LocalDateTime;
+
+import com.foodorbit.application.catalog.MenuItemService;
+import com.foodorbit.application.catalog.RestaurantService;
+import com.foodorbit.domain.model.MenuItem;
+import com.foodorbit.domain.model.Restaurant;
+import com.foodorbit.persistence.MenuItemRepository;
+import com.foodorbit.persistence.RestaurantRepository;
 
 import com.foodorbit.application.payment.CashPaymentService;
 import com.foodorbit.application.strategy.DriverSelectionStrategy;
@@ -14,6 +24,9 @@ import com.foodorbit.domain.driver.Driver;
 import com.foodorbit.domain.driver.DriverStatus;
 import com.foodorbit.domain.driver.MotorcycleDriver;
 import com.foodorbit.domain.driver.ElectricVehicleDriver;
+
+import com.foodorbit.domain.order.OrderType;
+import com.foodorbit.domain.order.OrderTypeValidator;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -40,10 +53,29 @@ public final class AppStore {
     private final CashPaymentService cashPaymentService =
             new CashPaymentService();
 
+    // Shared catalog repositories and services used by the GUI.
+    private final RestaurantRepository restaurantRepository =
+            new RestaurantRepository();
+
+    private final MenuItemRepository menuItemRepository =
+            new MenuItemRepository();
+
+    private final RestaurantService restaurantService =
+            new RestaurantService(restaurantRepository);
+
+    private final MenuItemService menuItemService =
+            new MenuItemService(menuItemRepository);
+
+    // MenuItem does not contain a restaurant ID in the current domain model,
+    // so the association is kept by the application store.
+    private final Map<String, List<MenuItem>> menuItemsByRestaurant =
+            new LinkedHashMap<>();
+
     private int nextNotificationId = 1;
 
     private AppStore() {
         loadDemoDrivers();
+        loadDemoCatalog();
     }
 
     public static AppStore get() {
@@ -64,6 +96,175 @@ public final class AppStore {
 
     public ObservableList<NotificationRecord> notifications() {
         return notifications;
+    }
+
+    // ---------------------------------------
+    // RESTAURANT AND MENU CATALOG
+    // ---------------------------------------
+
+    /**
+     * Returns all restaurants registered in the catalog.
+     *
+     * @return all catalog restaurants
+     */
+    public List<Restaurant> restaurants() {
+        return restaurantService.getAllRestaurants();
+    }
+
+    /**
+     * Returns the menu items associated with one restaurant.
+     *
+     * @param restaurantId the restaurant ID
+     * @return the restaurant menu, or an empty list if it has no menu
+     */
+    public List<MenuItem> menuItemsForRestaurant(String restaurantId) {
+        if (restaurantId == null) {
+            return Collections.emptyList();
+        }
+
+        List<MenuItem> associatedItems =
+                menuItemsByRestaurant.get(restaurantId);
+
+        if (associatedItems == null || associatedItems.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<MenuItem> result = new ArrayList<>();
+
+        for (MenuItem item : menuItemService.getAllMenuItems()) {
+            if (associatedItems.contains(item)) {
+                result.add(item);
+            }
+        }
+
+        return Collections.unmodifiableList(result);
+    }
+
+    /**
+     * Adds a restaurant through the catalog application service.
+     *
+     * @param restaurant the restaurant to add
+     */
+    public void addRestaurant(Restaurant restaurant) {
+        restaurantService.addRestaurant(restaurant);
+    }
+
+    /** Updates a restaurant while keeping its menu association. */
+    public void updateRestaurant(Restaurant restaurant) {
+        restaurantService.updateRestaurant(restaurant);
+    }
+
+    /** Removes a restaurant and all menu items associated with it. */
+    public void deleteRestaurant(String restaurantId) {
+        if (!restaurantService.deleteRestaurant(restaurantId)) {
+            throw new IllegalArgumentException("Restaurant not found.");
+        }
+        List<MenuItem> removed = menuItemsByRestaurant.remove(restaurantId);
+        if (removed != null) {
+            for (MenuItem item : removed) {
+                menuItemService.deleteMenuItem(item.getId());
+            }
+        }
+    }
+
+    /** Updates a menu item without changing its restaurant association. */
+    public void updateMenuItem(String restaurantId, MenuItem updatedItem) {
+        List<MenuItem> items = menuItemsByRestaurant.get(restaurantId);
+        if (items == null || items.stream().noneMatch(
+                item -> item.getId().equals(updatedItem.getId()))) {
+            throw new IllegalArgumentException("Menu item not found for this restaurant.");
+        }
+        menuItemService.updateMenuItem(updatedItem);
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i).getId().equals(updatedItem.getId())) {
+                items.set(i, updatedItem);
+                return;
+            }
+        }
+    }
+
+    /** Deletes a menu item from a restaurant. */
+    public void deleteMenuItem(String restaurantId, String menuItemId) {
+        List<MenuItem> items = menuItemsByRestaurant.get(restaurantId);
+        if (items == null || !items.removeIf(
+                item -> item.getId().equals(menuItemId))) {
+            throw new IllegalArgumentException("Menu item not found for this restaurant.");
+        }
+        menuItemService.deleteMenuItem(menuItemId);
+    }
+
+    /**
+     * Adds a menu item to a restaurant through the catalog service.
+     *
+     * @param restaurantId the restaurant that owns the item
+     * @param menuItem the menu item to add
+     */
+    public void addMenuItem(String restaurantId, MenuItem menuItem) {
+        if (restaurantId == null
+                || restaurantRepository.findById(restaurantId).isEmpty()) {
+            throw new IllegalArgumentException("Restaurant not found.");
+        }
+
+        menuItemService.addMenuItem(menuItem);
+
+        menuItemsByRestaurant
+                .computeIfAbsent(restaurantId, key -> new ArrayList<>())
+                .add(menuItem);
+    }
+
+    private void loadDemoCatalog() {
+        Restaurant pizza = new Restaurant(
+                "R001", "Pizza House", true, true, 15.0, 5.0);
+
+        Restaurant burgers = new Restaurant(
+                "R002", "Burger Station", true, true, 10.0, 3.8);
+
+        Restaurant shawarma = new Restaurant(
+                "R003", "Shawarma Corner", true, true, 12.0, 2.5);
+
+        Restaurant healthy = new Restaurant(
+                "R004", "Fresh Bowl", true, true, 10.0, 4.0);
+
+        restaurantService.addRestaurant(pizza);
+        restaurantService.addRestaurant(burgers);
+        restaurantService.addRestaurant(shawarma);
+        restaurantService.addRestaurant(healthy);
+
+        addMenuItem("R001", new MenuItem(
+                "M001", "Margherita Pizza", 25.0, true));
+
+        addMenuItem("R001", new MenuItem(
+                "M002", "Pepperoni Pizza", 35.0, true));
+
+        addMenuItem("R001", new MenuItem(
+                "M003", "BBQ Chicken Pizza", 40.0, false));
+
+        addMenuItem("R002", new MenuItem(
+                "M004", "Classic Burger", 20.0, true));
+
+        addMenuItem("R002", new MenuItem(
+                "M005", "Cheese Burger", 25.0, true));
+
+        addMenuItem("R002", new MenuItem(
+                "M006", "Crispy Chicken Burger", 28.0, false));
+
+        addMenuItem("R003", new MenuItem(
+                "M007", "Chicken Shawarma", 18.0, true));
+
+        addMenuItem("R003", new MenuItem(
+                "M008", "Beef Shawarma", 23.0, false));
+
+        addMenuItem("R003", new MenuItem(
+                "M009", "Shawarma Meal", 32.0, true));
+
+        addMenuItem("R004", new MenuItem(
+                "M010", "Caesar Salad", 24.0, true));
+
+        addMenuItem("R004", new MenuItem(
+                "M011", "Chicken Protein Bowl", 35.0, true));
+
+        addMenuItem("R004", new MenuItem(
+                "M012", "Fresh Orange Juice", 12.0, false));
     }
 
     // ---------------------------------------
@@ -156,10 +357,38 @@ public final class AppStore {
             List<String> items,
             double total) {
 
+        return placeOrder(
+                customer,
+                phone,
+                address,
+                restaurant,
+                paymentMethod,
+                items,
+                total,
+                OrderType.STANDARD,
+                null);
+    }
+
+    /**
+     * Creates an order with its selected order type
+     * and optional scheduled time.
+     */
+    public CustomerOrder placeOrder(
+            String customer,
+            String phone,
+            String address,
+            String restaurant,
+            String paymentMethod,
+            List<String> items,
+            double total,
+            OrderType orderType,
+            LocalDateTime scheduledDeliveryTime) {
+
         if (customer == null || customer.isBlank()
                 || phone == null || phone.isBlank()
                 || address == null || address.isBlank()
                 || restaurant == null || restaurant.isBlank()
+                || paymentMethod == null || paymentMethod.isBlank()
                 || items == null || items.isEmpty()
                 || !Double.isFinite(total)
                 || total < 0) {
@@ -168,15 +397,22 @@ public final class AppStore {
                     "Invalid order details");
         }
 
+        new OrderTypeValidator().validate(
+                orderType,
+                scheduledDeliveryTime,
+                Clock.systemDefaultZone());
+
         CustomerOrder order = new CustomerOrder(
                 "FO-" + nextOrderId.getAndIncrement(),
                 customer.trim(),
                 phone.trim(),
                 address.trim(),
-                restaurant,
-                paymentMethod,
+                restaurant.trim(),
+                paymentMethod.trim(),
                 items,
-                total
+                total,
+                orderType,
+                scheduledDeliveryTime
         );
 
         orders.add(order);
@@ -191,8 +427,10 @@ public final class AppStore {
 
         payments.add(payment);
 
-        notifyOrder(order,
-                "New order placed at " + order.restaurant);
+        notifyOrder(
+                order,
+                "New " + order.getOrderType().name().toLowerCase()
+                + " order placed at " + order.restaurant);
 
         return order;
     }
@@ -318,14 +556,17 @@ public final class AppStore {
             case "Preparing" ->
                     order.status.equals("Confirmed");
 
+            case "Ready" ->
+                    order.status.equals("Preparing");
+
             case "Out for Delivery" ->
-                    order.status.equals("Preparing")
+                    order.status.equals("Ready")
                     && order.assignedDriver != null;
 
             case "Delivered" ->
                     order.status.equals("Out for Delivery");
 
-            case "Cancelled" -> true;
+            case "Cancelled" -> order.status.equals("Pending");
 
             default -> false;
         };
@@ -472,6 +713,9 @@ public final class AppStore {
         public final List<String> items;
         public final double total;
 
+        public final OrderType orderType;
+        public final LocalDateTime scheduledDeliveryTime;
+
         private String status = "Pending";
         private Driver assignedDriver;
         private String selectionStrategy;
@@ -484,7 +728,9 @@ public final class AppStore {
                 String restaurant,
                 String paymentMethod,
                 List<String> items,
-                double total) {
+                double total,
+                OrderType orderType,
+                LocalDateTime scheduledDeliveryTime) {
 
             this.id = id;
             this.customer = customer;
@@ -497,6 +743,8 @@ public final class AppStore {
                     new ArrayList<>(items));
 
             this.total = total;
+            this.orderType = orderType;
+            this.scheduledDeliveryTime = scheduledDeliveryTime;
         }
 
         public String getStatus() {
@@ -529,6 +777,14 @@ public final class AppStore {
             return selectionStrategy == null
                     ? "-"
                     : selectionStrategy;
+        }
+
+        public OrderType getOrderType() {
+            return orderType;
+        }
+
+        public LocalDateTime getScheduledDeliveryTime() {
+            return scheduledDeliveryTime;
         }
     }
 

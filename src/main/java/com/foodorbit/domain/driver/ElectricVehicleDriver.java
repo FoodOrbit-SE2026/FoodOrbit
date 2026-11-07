@@ -35,4 +35,13 @@ public class ElectricVehicleDriver extends Driver {
 		return AVERAGE_SPEED_KMH;
 	
 	}
+	/**
+	 * Returns the current battery charge percentage.
+	 *
+	 * @return battery level from 0 to 100
+	 */
+	public double getBatteryLevel() {
+
+	    return batteryLevel;
+	}
 	}

@@ -1,17 +1,22 @@
-
 package com.foodorbit.presentation;
 
 import java.net.URL;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 import com.foodorbit.application.pricing.DeliveryFeeCalculator;
+import com.foodorbit.application.pricing.ExpressPricingStrategy;
 import com.foodorbit.application.pricing.PricingStrategy;
 import com.foodorbit.application.pricing.NormalPricingStrategy;
-import com.foodorbit.application.pricing.ExpressPricingStrategy;
 import com.foodorbit.application.pricing.PeakHourPricingStrategy;
 import com.foodorbit.application.pricing.PromotionalPricingStrategy;
+import com.foodorbit.domain.model.MenuItem;
+import com.foodorbit.domain.order.OrderType;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -20,6 +25,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
@@ -41,6 +47,10 @@ public class RestaurantsPage extends VBox {
     private static final double PEAK_MULTIPLIER = 1.25;
     private static final double PROMOTIONAL_DISCOUNT = 10.0;
 
+    private static final java.util.concurrent.atomic.AtomicInteger
+            NEXT_RESTAURANT_ID =
+            new java.util.concurrent.atomic.AtomicInteger(100);
+
     private final List<Restaurant> restaurants = new ArrayList<>();
     private final List<CartItem> cart = new ArrayList<>();
     private final VBox content = new VBox(20);
@@ -48,14 +58,24 @@ public class RestaurantsPage extends VBox {
     private final DeliveryFeeCalculator deliveryFeeCalculator =
             new DeliveryFeeCalculator();
 
+    private final String customerUsername;
+
     private Restaurant selectedRestaurant;
     private String category = "All";
     private String searchText = "";
 
     private String selectedPricing = "Normal";
+    private String selectedOrderType = "Standard";
+
     private double deliveryDistanceKm = 2.5;
 
     public RestaurantsPage() {
+        this(null);
+    }
+
+    /** Creates the restaurant catalog for a customer or manager session. */
+    public RestaurantsPage(String customerUsername) {
+        this.customerUsername = customerUsername;
 
         setStyle("-fx-background-color: #F4F9F7;");
         getStyleClass().add("main-content");
@@ -80,145 +100,144 @@ public class RestaurantsPage extends VBox {
 
     private void initializeData() {
 
-        Restaurant pizza = new Restaurant(
-                "Pizza House",
-                "Italian & Pizza",
-                "Pizza",
-                4.8,
-                "25-35 min",
-                "pizza-house.jpg"
-        );
+        restaurants.clear();
 
-        pizza.add(
-                "Margherita Pizza",
-                "Mozzarella, tomato sauce and basil",
-                25,
-                true,
-                "margherita.jpg"
-        );
+        for (com.foodorbit.domain.model.Restaurant model
+                : AppStore.get().restaurants()) {
 
-        pizza.add(
-                "Pepperoni Pizza",
-                "Cheese and pepperoni slices",
-                35,
-                true,
-                "pepperoni.jpg"
-        );
+            Restaurant restaurant = restaurantDisplay(model);
 
-        pizza.add(
-                "BBQ Chicken Pizza",
-                "Chicken, BBQ sauce and cheese",
-                40,
-                false,
-                "bbq-chicken.jpg"
-        );
+            for (MenuItem item
+                    : AppStore.get().menuItemsForRestaurant(model.getId())) {
 
-        restaurants.add(pizza);
+                restaurant.menu.add(mealDisplay(item));
+            }
 
-        Restaurant burgers = new Restaurant(
-                "Burger Station",
-                "Burgers & Fast Food",
-                "Burgers",
-                4.7,
-                "20-30 min",
-                "burger-station.jpg"
-        );
+            restaurants.add(restaurant);
+        }
+    }
 
-        burgers.add(
-                "Classic Burger",
-                "Beef, lettuce, tomato and sauce",
-                20,
-                true,
-                "classic-burger.jpg"
-        );
+    private Restaurant restaurantDisplay(
+            com.foodorbit.domain.model.Restaurant model) {
 
-        burgers.add(
-                "Cheese Burger",
-                "Beef with melted cheese",
-                25,
-                true,
-                "cheese-burger.jpg"
-        );
+        return switch (model.getId()) {
+            case "R001" -> new Restaurant(
+                    model,
+                    "Italian & Pizza",
+                    "Pizza",
+                    4.8,
+                    "25-35 min",
+                    "pizza-house.jpg");
 
-        burgers.add(
-                "Crispy Chicken Burger",
-                "Crispy chicken and creamy sauce",
-                28,
-                false,
-                "crispy-chicken.jpg"
-        );
+            case "R002" -> new Restaurant(
+                    model,
+                    "Burgers & Fast Food",
+                    "Burgers",
+                    4.7,
+                    "20-30 min",
+                    "burger-station.jpg");
 
-        restaurants.add(burgers);
+            case "R003" -> new Restaurant(
+                    model,
+                    "Arabic & Street Food",
+                    "Arabic",
+                    4.9,
+                    "15-25 min",
+                    "shawarma-corner.jpg");
 
-        Restaurant shawarma = new Restaurant(
-                "Shawarma Corner",
-                "Arabic & Street Food",
-                "Arabic",
-                4.9,
-                "15-25 min",
-                "shawarma-corner.jpg"
-        );
+            case "R004" -> new Restaurant(
+                    model,
+                    "Healthy & Salads",
+                    "Healthy",
+                    4.6,
+                    "20-30 min",
+                    "fresh-bowl.jpg");
 
-        shawarma.add(
-                "Chicken Shawarma",
-                "Chicken wrap with garlic sauce",
-                18,
-                true,
-                "chicken-shawarma.jpg"
-        );
+            default -> new Restaurant(
+                    model,
+                    "Restaurant",
+                    "Other",
+                    0.0,
+                    "N/A",
+                    "");
+        };
+    }
 
-        shawarma.add(
-                "Beef Shawarma",
-                "Beef wrap with tahini sauce",
-                23,
-                false,
-                "beef-shawarma.jpg"
-        );
+    private Meal mealDisplay(MenuItem model) {
 
-        shawarma.add(
-                "Shawarma Meal",
-                "Shawarma served with fries",
-                32,
-                true,
-                "shawarma-meal.jpg"
-        );
+        String description;
+        boolean recommended;
+        String imageFile;
 
-        restaurants.add(shawarma);
+        switch (model.getId()) {
+            case "M001" -> {
+                description = "Mozzarella, tomato sauce and basil";
+                recommended = true;
+                imageFile = "margherita.jpg";
+            }
+            case "M002" -> {
+                description = "Cheese and pepperoni slices";
+                recommended = true;
+                imageFile = "pepperoni.jpg";
+            }
+            case "M003" -> {
+                description = "Chicken, BBQ sauce and cheese";
+                recommended = false;
+                imageFile = "bbq-chicken.jpg";
+            }
+            case "M004" -> {
+                description = "Beef, lettuce, tomato and sauce";
+                recommended = true;
+                imageFile = "classic-burger.jpg";
+            }
+            case "M005" -> {
+                description = "Beef with melted cheese";
+                recommended = true;
+                imageFile = "cheese-burger.jpg";
+            }
+            case "M006" -> {
+                description = "Crispy chicken and creamy sauce";
+                recommended = false;
+                imageFile = "crispy-chicken.jpg";
+            }
+            case "M007" -> {
+                description = "Chicken wrap with garlic sauce";
+                recommended = true;
+                imageFile = "chicken-shawarma.jpg";
+            }
+            case "M008" -> {
+                description = "Beef wrap with tahini sauce";
+                recommended = false;
+                imageFile = "beef-shawarma.jpg";
+            }
+            case "M009" -> {
+                description = "Shawarma served with fries";
+                recommended = true;
+                imageFile = "shawarma-meal.jpg";
+            }
+            case "M010" -> {
+                description = "Lettuce, croutons and Caesar dressing";
+                recommended = true;
+                imageFile = "caesar-salad.jpg";
+            }
+            case "M011" -> {
+                description = "Chicken, rice and vegetables";
+                recommended = true;
+                imageFile = "chicken-bowl.jpg";
+            }
+            case "M012" -> {
+                description = "Freshly squeezed orange juice";
+                recommended = false;
+                imageFile = "orange-juice.jpg";
+            }
+            default -> {
+                description = "Freshly prepared menu item";
+                recommended = false;
+                imageFile = "";
+            }
+        }
 
-        Restaurant healthy = new Restaurant(
-                "Fresh Bowl",
-                "Healthy & Salads",
-                "Healthy",
-                4.6,
-                "20-30 min",
-                "fresh-bowl.jpg"
-        );
-
-        healthy.add(
-                "Caesar Salad",
-                "Lettuce, croutons and Caesar dressing",
-                24,
-                true,
-                "caesar-salad.jpg"
-        );
-
-        healthy.add(
-                "Chicken Protein Bowl",
-                "Chicken, rice and vegetables",
-                35,
-                true,
-                "chicken-bowl.jpg"
-        );
-
-        healthy.add(
-                "Fresh Orange Juice",
-                "Freshly squeezed orange juice",
-                12,
-                false,
-                "orange-juice.jpg"
-        );
-
-        restaurants.add(healthy);
+        return new Meal(model, description, recommended, imageFile);
     }
 
     private void showRestaurants() {
@@ -324,7 +343,8 @@ public class RestaurantsPage extends VBox {
 
         for (Restaurant restaurant : restaurants) {
 
-            if (categoryMatches(restaurant)
+            if (restaurant.model.isOpen()
+                    && categoryMatches(restaurant)
                     && restaurantMatches(restaurant)) {
 
                 restaurantGrid.getChildren().add(
@@ -346,13 +366,15 @@ public class RestaurantsPage extends VBox {
 
         for (Restaurant restaurant : restaurants) {
 
-            if (!categoryMatches(restaurant)) {
+            if (!restaurant.model.isOpen()
+                    || !categoryMatches(restaurant)) {
                 continue;
             }
 
             for (Meal meal : restaurant.menu) {
 
-                if (meal.recommended
+                if (meal.model.isAvailable()
+                        && meal.recommended
                         && mealMatches(restaurant, meal)) {
 
                     recommendedGrid.getChildren().add(
@@ -437,6 +459,12 @@ public class RestaurantsPage extends VBox {
         explore.setMaxWidth(Double.MAX_VALUE);
         explore.setOnAction(e -> showMenu(restaurant));
 
+        String availabilityText = restaurant.model.isOpen()
+                ? (restaurant.model.isWithinDeliveryZone()
+                        ? "Open • Accepting orders"
+                        : "Outside delivery zone")
+                : "Currently closed";
+
         card.getChildren().addAll(
                 foodImage(restaurant.imageFile, 245, 145),
                 strong(restaurant.name),
@@ -444,6 +472,9 @@ public class RestaurantsPage extends VBox {
                 subtitle(
                         "★ " + restaurant.rating +
                         "    •    " + restaurant.deliveryTime),
+                subtitle(availabilityText),
+                subtitle("Minimum order: " + money(
+                        restaurant.model.getMinimumOrderValue())),
                 explore
         );
 
@@ -467,8 +498,12 @@ public class RestaurantsPage extends VBox {
         view.setMaxWidth(Double.MAX_VALUE);
         view.setOnAction(e -> showMenu(restaurant));
 
-        Button add = primary("Add to Cart");
+        Button add = primary(meal.model.isAvailable()
+                ? "Add to Cart" : "Currently Unavailable");
         add.setMaxWidth(Double.MAX_VALUE);
+        add.setDisable(!meal.model.isAvailable()
+                || !restaurant.model.isOpen()
+                || !restaurant.model.isWithinDeliveryZone());
         add.setOnAction(e -> addToCart(restaurant, meal));
 
         card.getChildren().addAll(
@@ -487,6 +522,10 @@ public class RestaurantsPage extends VBox {
 
     private void showMenu(Restaurant restaurant) {
 
+        if (selectedRestaurant != restaurant) {
+            deliveryDistanceKm = restaurant.model.getDeliveryDistance();
+        }
+
         selectedRestaurant = restaurant;
         content.getChildren().clear();
 
@@ -502,7 +541,9 @@ public class RestaurantsPage extends VBox {
                 subtitle(
                         restaurant.description +
                         "  •  ★ " + restaurant.rating +
-                        "  •  " + restaurant.deliveryTime)
+                        "  •  " + restaurant.deliveryTime +
+                        "  •  " + (restaurant.model.isOpen()
+                                ? "Open" : "Closed"))
         );
 
         HBox.setHgrow(info, Priority.ALWAYS);
@@ -516,10 +557,18 @@ public class RestaurantsPage extends VBox {
 
         for (Meal meal : restaurant.menu) {
 
+            if (!meal.model.isAvailable()) {
+                continue;
+            }
+
             VBox card = card(245);
 
-            Button add = primary("Add to Cart");
+            Button add = primary(meal.model.isAvailable()
+                    ? "Add to Cart" : "Currently Unavailable");
             add.setMaxWidth(Double.MAX_VALUE);
+            add.setDisable(!meal.model.isAvailable()
+                    || !restaurant.model.isOpen()
+                    || !restaurant.model.isWithinDeliveryZone());
             add.setOnAction(e -> addToCart(restaurant, meal));
 
             card.getChildren().addAll(
@@ -527,10 +576,17 @@ public class RestaurantsPage extends VBox {
                     strong(meal.name),
                     subtitle(meal.description),
                     strong(money(meal.price)),
+                    subtitle(meal.model.isAvailable()
+                            ? "Available" : "Currently unavailable"),
                     add
             );
 
             menuGrid.getChildren().add(card);
+        }
+
+        if (menuGrid.getChildren().isEmpty()) {
+            menuGrid.getChildren().add(
+                    subtitle("No menu items are currently available."));
         }
 
         content.getChildren().addAll(
@@ -545,6 +601,24 @@ public class RestaurantsPage extends VBox {
     private void addToCart(
             Restaurant restaurant,
             Meal meal) {
+
+        if (!restaurant.model.isOpen()) {
+            showAlert("Restaurant Closed",
+                    "This restaurant is currently closed.");
+            return;
+        }
+
+        if (!restaurant.model.isWithinDeliveryZone()) {
+            showAlert("Outside Delivery Zone",
+                    "This restaurant does not deliver to your area.");
+            return;
+        }
+
+        if (!meal.model.isAvailable()) {
+            showAlert("Item Unavailable",
+                    "This menu item is currently unavailable.");
+            return;
+        }
 
         if (!cart.isEmpty()
                 && cart.get(0).restaurant != restaurant) {
@@ -565,6 +639,10 @@ public class RestaurantsPage extends VBox {
             }
 
             cart.clear();
+        }
+
+        if (cart.isEmpty()) {
+            deliveryDistanceKm = restaurant.model.getDeliveryDistance();
         }
 
         for (CartItem item : cart) {
@@ -674,6 +752,10 @@ public class RestaurantsPage extends VBox {
         );
     }
 
+    // ---------------------------------------
+    // CHECKOUT
+    // ---------------------------------------
+
     private void showCheckout() {
 
         if (cart.isEmpty()) {
@@ -686,35 +768,89 @@ public class RestaurantsPage extends VBox {
         Button back = secondary("← Back to Cart");
         back.setOnAction(e -> showCart());
 
-        TextField customer = input("Full Name");
+        TextField customer = input("Customer Username / Name");
+
+        if (customerUsername != null) {
+            customer.setText(customerUsername);
+            customer.setEditable(false);
+        }
+
         TextField phone = input("Phone Number");
         TextField address = input("Delivery Address");
 
         TextField distance = input("Delivery Distance (km)");
         distance.setText(String.valueOf(deliveryDistanceKm));
 
+        // Order Type
+        ComboBox<String> orderType = new ComboBox<>();
+
+        orderType.getItems().addAll(
+                "Standard",
+                "Express",
+                "Scheduled"
+        );
+
+        orderType.setValue(selectedOrderType);
+        orderType.setMaxWidth(Double.MAX_VALUE);
+
+        Label orderTypeHint = subtitle(
+                "Standard: regular delivery with no extra order fee.");
+
+        // Scheduled Delivery Date
+        DatePicker scheduledDate = new DatePicker(
+                LocalDate.now().plusDays(1));
+
+        scheduledDate.setPromptText("Delivery date");
+        scheduledDate.setMaxWidth(Double.MAX_VALUE);
+
+        // Scheduled Delivery Time
+        ComboBox<String> scheduledTime = new ComboBox<>();
+
+        for (int hour = 0; hour < 24; hour++) {
+
+            scheduledTime.getItems().add(
+                    String.format(Locale.US, "%02d:00", hour));
+
+            scheduledTime.getItems().add(
+                    String.format(Locale.US, "%02d:30", hour));
+        }
+
+        scheduledTime.setValue("18:00");
+        scheduledTime.setMaxWidth(Double.MAX_VALUE);
+
+        VBox scheduledBox = new VBox(
+                8,
+                section("Scheduled Delivery Date"),
+                scheduledDate,
+                section("Scheduled Delivery Time"),
+                scheduledTime
+        );
+
+        scheduledBox.setVisible(false);
+        scheduledBox.setManaged(false);
+
+        // Dynamic Pricing
         ComboBox<String> pricing = new ComboBox<>();
 
         pricing.getItems().addAll(
                 "Normal",
-                "Express",
                 "Peak Hour",
+                "Express Delivery",
                 "Promotion"
         );
 
         pricing.setValue(selectedPricing);
         pricing.setMaxWidth(Double.MAX_VALUE);
 
+        // Payment Method
         ComboBox<String> payment = new ComboBox<>();
 
-        payment.getItems().addAll(
-                "Cash on Delivery",
-                "Card (Demo Only)"
-        );
+        payment.getItems().add("Cash on Delivery");
 
         payment.setValue("Cash on Delivery");
         payment.setMaxWidth(Double.MAX_VALUE);
 
+        // Checkout Form
         VBox form = card(450);
 
         form.getChildren().addAll(
@@ -722,16 +858,25 @@ public class RestaurantsPage extends VBox {
                 customer,
                 phone,
                 address,
+
+                section("Order Type"),
+                orderType,
+                orderTypeHint,
+                scheduledBox,
+
                 section("Delivery Distance"),
                 distance,
+
                 section("Pricing Strategy"),
                 pricing,
+
                 section("Payment Method"),
                 payment
         );
 
         VBox summaryContainer = new VBox();
 
+        // Update Summary Dynamically
         Runnable updateSummary = () -> {
 
             try {
@@ -746,6 +891,21 @@ public class RestaurantsPage extends VBox {
 
                 deliveryDistanceKm = enteredDistance;
                 selectedPricing = pricing.getValue();
+                selectedOrderType = orderType.getValue();
+
+                boolean scheduled =
+                        "Scheduled".equals(selectedOrderType);
+
+                orderTypeHint.setText(switch (selectedOrderType) {
+                    case "Express" -> "Express: priority delivery with an additional "
+                            + money(EXPRESS_FEE) + " express fee.";
+                    case "Scheduled" -> "Scheduled: choose a future delivery date and time. "
+                            + "No additional order-type fee is charged.";
+                    default -> "Standard: regular delivery with no additional order-type fee.";
+                });
+
+                scheduledBox.setVisible(scheduled);
+                scheduledBox.setManaged(scheduled);
 
                 summaryContainer.getChildren().setAll(
                         orderSummary()
@@ -757,6 +917,8 @@ public class RestaurantsPage extends VBox {
 
         pricing.setOnAction(e -> updateSummary.run());
 
+        orderType.setOnAction(e -> updateSummary.run());
+
         distance.textProperty().addListener(
                 (obs, oldValue, newValue) ->
                         updateSummary.run()
@@ -764,20 +926,61 @@ public class RestaurantsPage extends VBox {
 
         updateSummary.run();
 
+        // Confirm Order
         Button confirm = primary("Confirm Order");
         confirm.setMaxWidth(Double.MAX_VALUE);
 
         confirm.setOnAction(e -> {
 
-            if (customer.getText().isBlank()
-                    || phone.getText().isBlank()
-                    || address.getText().isBlank()) {
+            // Read and trim customer information
+            String customerName = customer.getText().trim();
+            String phoneNumber = phone.getText().trim();
+            String deliveryAddress = address.getText().trim();
 
-                new Alert(
-                        Alert.AlertType.WARNING,
-                        "Please fill in all delivery information."
-                ).showAndWait();
+            // Validate customer name
+            if (customerName.length() < 2) {
 
+                checkoutWarning(
+                        "Please enter a valid customer name (at least 2 characters)."
+                );
+
+                customer.requestFocus();
+                return;
+            }
+
+            // Normalize phone number before validation
+            String normalizedPhone =
+                    phoneNumber.replaceAll("[\\s()\\-]", "");
+
+            if (!normalizedPhone.matches("\\+?[0-9]{7,15}")) {
+
+                checkoutWarning(
+                        "Enter a valid phone number using 7 to 15 digits."
+                );
+
+                phone.requestFocus();
+                return;
+            }
+
+            // Validate delivery address
+            if (deliveryAddress.length() < 5) {
+
+                checkoutWarning(
+                        "Please enter a more complete delivery address."
+                );
+
+                address.requestFocus();
+                return;
+            }
+
+            // Validate cart
+            if (cart.isEmpty()) {
+
+                checkoutWarning(
+                        "Your cart is empty. Add at least one available meal."
+                );
+
+                showCart();
                 return;
             }
 
@@ -794,16 +997,74 @@ public class RestaurantsPage extends VBox {
 
             } catch (NumberFormatException ex) {
 
-                new Alert(
-                        Alert.AlertType.WARNING,
+                checkoutWarning(
                         "Please enter a valid delivery distance."
-                ).showAndWait();
+                );
 
+                distance.requestFocus();
                 return;
             }
 
             deliveryDistanceKm = enteredDistance;
+
             selectedPricing = pricing.getValue();
+            selectedOrderType = orderType.getValue();
+
+            // Validate Order Type and Scheduled Delivery
+            LocalDateTime requestedDeliveryTime = null;
+
+            OrderType selectedType;
+
+            try {
+
+                selectedType = OrderType.valueOf(
+                        selectedOrderType.toUpperCase(Locale.ROOT));
+
+                if (selectedType == OrderType.SCHEDULED) {
+
+                    if (scheduledDate.getValue() == null
+                            || scheduledTime.getValue() == null) {
+
+                        throw new IllegalArgumentException(
+                                "Please select a delivery date and time.");
+                    }
+
+                    requestedDeliveryTime = LocalDateTime.of(
+                            scheduledDate.getValue(),
+                            LocalTime.parse(scheduledTime.getValue()));
+
+                    if (!requestedDeliveryTime.isAfter(
+                            LocalDateTime.now())) {
+
+                        throw new IllegalArgumentException(
+                                "Scheduled delivery must be in the future.");
+                    }
+                }
+
+            } catch (RuntimeException ex) {
+
+                checkoutWarning(
+                        ex.getMessage() == null
+                                ? "Please select a valid order type and schedule."
+                                : ex.getMessage()
+                );
+
+                return;
+            }
+
+            double minimumOrder =
+                    cart.get(0).restaurant.model.getMinimumOrderValue();
+
+            if (subtotal() < minimumOrder) {
+
+                checkoutWarning(
+                        "The minimum order for "
+                        + cart.get(0).restaurant.name
+                        + " is " + money(minimumOrder) + "."
+                );
+
+                return;
+            }
 
             List<String> items = new ArrayList<>();
 
@@ -813,26 +1074,44 @@ public class RestaurantsPage extends VBox {
             }
 
             try {
+
                 AppStore.CustomerOrder saved =
                         AppStore.get().placeOrder(
-                                customer.getText().trim(),
-                                phone.getText().trim(),
-                                address.getText().trim(),
+                                customerName,
+                                phoneNumber,
+                                deliveryAddress,
                                 cart.get(0).restaurant.name,
                                 payment.getValue(),
                                 items,
-                                orderTotal()
+                                orderTotal(),
+                                selectedType,
+                                requestedDeliveryTime
                         );
 
                 cart.clear();
                 selectedRestaurant = null;
 
+                // Success Message
                 Alert success = new Alert(
                         Alert.AlertType.INFORMATION,
+
                         "Order " + saved.id +
                         " created successfully.\n" +
+
                         "Status: " + saved.getStatus() + "\n" +
+
+                        "Order Type: " + saved.getOrderType() + "\n" +
+
+                        (saved.getScheduledDeliveryTime() == null
+                                ? ""
+                                : "Scheduled For: "
+                                  + saved.getScheduledDeliveryTime().format(
+                                          DateTimeFormatter.ofPattern(
+                                                  "yyyy-MM-dd HH:mm"))
+                                  + "\n") +
+
                         "Total: " + money(saved.total) + "\n\n" +
+
                         "Open Orders to manage this order."
                 );
 
@@ -861,21 +1140,55 @@ public class RestaurantsPage extends VBox {
         );
     }
 
+    // ---------------------------------------
+    // CHECKOUT VALIDATION WARNING
+    // ---------------------------------------
+
+    private void checkoutWarning(String message) {
+
+        Alert warning = new Alert(
+                Alert.AlertType.WARNING
+        );
+
+        warning.setTitle("Checkout Validation");
+
+        warning.setHeaderText(
+                "Please check your information"
+        );
+
+        warning.setContentText(message);
+
+        warning.showAndWait();
+    }
+
+    // ---------------------------------------
+    // ORDER SUMMARY
+    // ---------------------------------------
+
     private VBox orderSummary() {
 
         VBox summary = card(450);
 
         summary.getChildren().addAll(
                 section("Order Summary"),
+
                 summaryRow("Subtotal", subtotal()),
+
                 summaryRow(
                         "Pricing Adjustment",
                         pricingAdjustment()
                 ),
+
+                summaryRow(
+                        "Express Delivery Fee",
+                        expressOrderFee()
+                ),
+
                 summaryRow(
                         "Delivery Fee",
                         deliveryFee()
                 ),
+
                 summaryRow(
                         "Total",
                         orderTotal()
@@ -902,6 +1215,10 @@ public class RestaurantsPage extends VBox {
 
         return row;
     }
+
+    // ---------------------------------------
+    // PRICE CALCULATIONS
+    // ---------------------------------------
 
     private double subtotal() {
 
@@ -930,15 +1247,15 @@ public class RestaurantsPage extends VBox {
 
         return switch (selectedPricing) {
 
-            case "Express" ->
-                    new ExpressPricingStrategy(EXPRESS_FEE);
-
             case "Peak Hour" ->
                     new PeakHourPricingStrategy(PEAK_MULTIPLIER);
 
             case "Promotion" ->
                     new PromotionalPricingStrategy(
                             PROMOTIONAL_DISCOUNT);
+
+            case "Express Delivery" ->
+                    new ExpressPricingStrategy(EXPRESS_FEE);
 
             default ->
                     new NormalPricingStrategy();
@@ -957,10 +1274,24 @@ public class RestaurantsPage extends VBox {
         return pricedSubtotal() - subtotal();
     }
 
+    private double expressOrderFee() {
+
+        return "Express".equals(selectedOrderType)
+                && !"Express Delivery".equals(selectedPricing)
+                ? EXPRESS_FEE
+                : 0.0;
+    }
+
     private double orderTotal() {
 
-        return pricedSubtotal() + deliveryFee();
+        return pricedSubtotal()
+                + expressOrderFee()
+                + deliveryFee();
     }
+
+    // ---------------------------------------
+    // CART BUTTON
+    // ---------------------------------------
 
     private Button cartButton() {
 
@@ -977,6 +1308,10 @@ public class RestaurantsPage extends VBox {
 
         return button;
     }
+
+    // ---------------------------------------
+    // IMAGES
+    // ---------------------------------------
 
     private Node foodImage(
             String fileName,
@@ -1036,6 +1371,10 @@ public class RestaurantsPage extends VBox {
 
         return label;
     }
+
+    // ---------------------------------------
+    // UI COMPONENTS
+    // ---------------------------------------
 
     private VBox card(double width) {
 
@@ -1158,6 +1497,16 @@ public class RestaurantsPage extends VBox {
         return field;
     }
 
+    private void showAlert(String header, String message) {
+
+        Alert alert = new Alert(
+                Alert.AlertType.INFORMATION,
+                message);
+
+        alert.setHeaderText(header);
+        alert.showAndWait();
+    }
+
     private String money(double amount) {
 
         return String.format(
@@ -1167,28 +1516,54 @@ public class RestaurantsPage extends VBox {
         );
     }
 
+    // ---------------------------------------
+    // ADD RESTAURANT
+    // ---------------------------------------
+
     public void addRestaurantCard(
             String name,
             String description) {
 
-        restaurants.add(
-                new Restaurant(
-                        name,
-                        description,
-                        "Other",
-                        0,
-                        "N/A",
-                        ""
-                )
-        );
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Restaurant name cannot be empty.");
+        }
+
+        String id = "R" + NEXT_RESTAURANT_ID.getAndIncrement();
+
+        com.foodorbit.domain.model.Restaurant model =
+                new com.foodorbit.domain.model.Restaurant(
+                        id,
+                        name.trim(),
+                        true,
+                        true,
+                        0.0,
+                        0.0);
+
+        AppStore.get().addRestaurant(model);
+
+        restaurants.add(new Restaurant(
+                model,
+                description == null || description.isBlank()
+                        ? "Restaurant"
+                        : description.trim(),
+                "Other",
+                0.0,
+                "N/A",
+                ""));
 
         if (selectedRestaurant == null) {
             showRestaurants();
         }
     }
 
+    // ---------------------------------------
+    // RESTAURANT PRESENTATION MODEL
+    // ---------------------------------------
+
     private static class Restaurant {
 
+        private final com.foodorbit.domain.model.Restaurant model;
         private final String name;
         private final String description;
         private final String category;
@@ -1196,46 +1571,33 @@ public class RestaurantsPage extends VBox {
         private final String deliveryTime;
         private final String imageFile;
 
-        private final List<Meal> menu =
-                new ArrayList<>();
+        private final List<Meal> menu = new ArrayList<>();
 
         private Restaurant(
-                String name,
+                com.foodorbit.domain.model.Restaurant model,
                 String description,
                 String category,
                 double rating,
                 String deliveryTime,
                 String imageFile) {
 
-            this.name = name;
+            this.model = model;
+            this.name = model.getName();
             this.description = description;
             this.category = category;
             this.rating = rating;
             this.deliveryTime = deliveryTime;
             this.imageFile = imageFile;
         }
-
-        private void add(
-                String name,
-                String description,
-                double price,
-                boolean recommended,
-                String imageFile) {
-
-            menu.add(
-                    new Meal(
-                            name,
-                            description,
-                            price,
-                            recommended,
-                            imageFile
-                    )
-            );
-        }
     }
+
+    // ---------------------------------------
+    // MEAL PRESENTATION MODEL
+    // ---------------------------------------
 
     private static class Meal {
 
+        private final MenuItem model;
         private final String name;
         private final String description;
         private final double price;
@@ -1243,19 +1605,23 @@ public class RestaurantsPage extends VBox {
         private final String imageFile;
 
         private Meal(
-                String name,
+                MenuItem model,
                 String description,
-                double price,
                 boolean recommended,
                 String imageFile) {
 
-            this.name = name;
+            this.model = model;
+            this.name = model.getName();
             this.description = description;
-            this.price = price;
+            this.price = model.getPrice();
             this.recommended = recommended;
             this.imageFile = imageFile;
         }
     }
+
+    // ---------------------------------------
+    // CART ITEM MODEL
+    // ---------------------------------------
 
     private static class CartItem {
 

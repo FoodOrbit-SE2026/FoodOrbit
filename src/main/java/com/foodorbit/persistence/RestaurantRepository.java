@@ -62,6 +62,34 @@ public class RestaurantRepository {
     }
 
     /**
+     * Replaces an existing restaurant while preserving its identifier.
+     *
+     * @param restaurant the updated restaurant
+     */
+    public void update(Restaurant restaurant) {
+        if (restaurant == null) {
+            throw new IllegalArgumentException("Restaurant cannot be null.");
+        }
+        for (int i = 0; i < restaurants.size(); i++) {
+            if (restaurants.get(i).getId().equals(restaurant.getId())) {
+                restaurants.set(i, restaurant);
+                return;
+            }
+        }
+        throw new IllegalArgumentException("Restaurant not found.");
+    }
+
+    /**
+     * Removes a restaurant by its identifier.
+     *
+     * @param id the restaurant identifier
+     * @return true when a restaurant was removed
+     */
+    public boolean deleteById(String id) {
+        return restaurants.removeIf(item -> item.getId().equals(id));
+    }
+
+    /**
      * Returns all saved restaurants.
      *
      * @return an unmodifiable list of restaurants

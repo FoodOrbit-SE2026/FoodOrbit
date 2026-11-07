@@ -1,4 +1,3 @@
-
 package com.foodorbit.presentation;
 
 import java.time.LocalDate;
@@ -6,7 +5,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import com.foodorbit.application.auth.AuthenticationService;
 import com.foodorbit.domain.driver.Driver;
+import com.foodorbit.domain.model.Manager;
+import com.foodorbit.domain.model.User;
 
 import javafx.application.Application;
 import javafx.beans.property.SimpleStringProperty;
@@ -31,6 +33,11 @@ public class FoodOrbitApp extends Application {
 
     private final BorderPane root = new BorderPane();
     private final StackPane pageHost = new StackPane();
+    private final AuthenticationService authenticationService =
+            new AuthenticationService();
+
+    private User currentUser;
+    private boolean dataListenersRegistered;
     private final Map<String, Button> navigation =
             new LinkedHashMap<>();
 
@@ -49,16 +56,11 @@ public class FoodOrbitApp extends Application {
     @Override
     public void start(Stage stage) {
 
-        root.getStyleClass().add("app-shell");
+        root.getStyleClass().add("login-shell");
 
-        root.setLeft(sidebar());
-        root.setCenter(workspace());
-
-        registerDataListeners();
-        open("Dashboard");
+        registerDemoAccounts();
 
         Scene scene = new Scene(root, 1050, 650);
-
         scene.getStylesheets().add(
                 getClass()
                         .getResource("/css/style.css")
@@ -67,11 +69,54 @@ public class FoodOrbitApp extends Application {
 
         stage.setTitle(
                 "FoodOrbit • Delivery Management Studio");
-
         stage.setMinWidth(850);
         stage.setMinHeight(550);
         stage.setScene(scene);
+
+        showLogin();
         stage.show();
+    }
+
+    /** Registers a local manager account for demonstrating the interface. */
+    private void registerDemoAccounts() {
+        authenticationService.registerUser(
+                new Manager("M-001", "manager", "FoodOrbit@2026"));
+    }
+
+    private void showLogin() {
+        if (pageHost.getParent() instanceof VBox oldWorkspace) {
+            oldWorkspace.getChildren().remove(pageHost);
+        }
+        root.setLeft(null);
+        root.setCenter(new LoginPage(authenticationService, this::openWorkspace));
+        root.getStyleClass().remove("app-shell");
+        if (!root.getStyleClass().contains("login-shell")) {
+            root.getStyleClass().add("login-shell");
+        }
+    }
+
+    private void openWorkspace(User user) {
+        currentUser = user;
+        root.getStyleClass().remove("login-shell");
+        if (!root.getStyleClass().contains("app-shell")) {
+            root.getStyleClass().add("app-shell");
+        }
+
+        root.setLeft(sidebar());
+        root.setCenter(workspace());
+
+        if (!dataListenersRegistered) {
+            registerDataListeners();
+            dataListenersRegistered = true;
+        }
+
+        open("Dashboard");
+    }
+
+    private void logout() {
+        currentUser = null;
+        navigation.clear();
+        showLogin();
     }
 
     private VBox sidebar() {
@@ -106,8 +151,14 @@ public class FoodOrbitApp extends Application {
         addNav(side, "Dashboard", "▦");
         addNav(side, "Restaurants", "◈");
         addNav(side, "Orders", "▤");
-        addNav(side, "Drivers", "◉");
-        addNav(side, "Payments", "▣");
+
+        // Customers can browse and follow their own orders only.
+        // Operational tools are available to managers.
+        if (isManager()) {
+            addNav(side, "Catalog Management", "⚙");
+            addNav(side, "Drivers", "◉");
+            addNav(side, "Payments", "▣");
+        }
         addNav(side, "Notifications", "♧");
 
         Region spacer = new Region();
@@ -147,7 +198,7 @@ public class FoodOrbitApp extends Application {
         VBox area = new VBox(0);
         area.getStyleClass().add("workspace");
 
-        HBox topbar = new HBox(18);
+        HBox topbar = new HBox(10);
         topbar.getStyleClass().add("topbar");
         topbar.setAlignment(Pos.CENTER_LEFT);
 
@@ -174,11 +225,22 @@ public class FoodOrbitApp extends Application {
 
         today.getStyleClass().add("date-pill");
 
-        Label avatar = new Label("FO");
+        Label account = new Label(
+                currentUser.getUsername() + "  •  "
+                + currentUser.getRole());
+        account.getStyleClass().add("user-account-label");
+
+        Label avatar = new Label(
+                currentUser.getUsername().substring(0, 1).toUpperCase());
         avatar.getStyleClass().add("user-avatar");
 
+        Button logoutButton = new Button("Log out");
+        logoutButton.setId("logoutButton");
+        logoutButton.getStyleClass().add("logout-button");
+        logoutButton.setOnAction(event -> logout());
+
         topbar.getChildren().addAll(
-                heading, gap, today, avatar);
+                heading, gap, today, account, avatar, logoutButton);
 
         VBox.setVgrow(pageHost, Priority.ALWAYS);
         pageHost.getStyleClass().add("page-host");
@@ -188,27 +250,44 @@ public class FoodOrbitApp extends Application {
         return area;
     }
 
+    private boolean isManager() {
+        return currentUser != null
+                && "MANAGER".equalsIgnoreCase(currentUser.getRole());
+    }
+
     private void open(String name) {
+
+        if (!isManager()
+                && !(name.equals("Dashboard")
+                || name.equals("Restaurants")
+                || name.equals("Orders")
+                || name.equals("Notifications"))) {
+            name = "Dashboard";
+        }
+
+        final String selectedPage = name;
 
         navigation.forEach((key, button) -> {
 
             button.getStyleClass()
                     .remove("sidebar-button-active");
 
-            if (key.equals(name)) {
+            if (key.equals(selectedPage)) {
                 button.getStyleClass()
                         .add("sidebar-button-active");
             }
         });
 
-        headerTitle.setText(name);
+        headerTitle.setText(selectedPage);
 
         headerSubtitle.setText(
-                switch (name) {
+                switch (selectedPage) {
                     case "Restaurants" ->
                             "Discover menus, manage your cart and place orders";
                     case "Orders" ->
                             "Review orders and follow delivery progress";
+                    case "Catalog Management" ->
+                            "Add, update and manage restaurants and menu items";
                     case "Drivers" ->
                             "Manage your fleet and delivery team";
                     case "Payments" ->
@@ -220,12 +299,25 @@ public class FoodOrbitApp extends Application {
                 }
         );
 
-        Node page = switch (name) {
-            case "Restaurants" -> new RestaurantsPage();
-            case "Orders" -> new OrdersPage();
+        Node page = switch (selectedPage) {
+            case "Restaurants" -> isManager()
+                    ? new RestaurantsPage()
+                    : new RestaurantsPage(currentUser.getUsername());
+
+            case "Orders" -> isManager()
+                    ? new OrdersPage()
+                    : new OrdersPage(currentUser.getUsername());
+
+            case "Catalog Management" -> new CatalogManagementPage();
+
             case "Drivers" -> new DriversPage();
+
             case "Payments" -> new PaymentsPage();
-            case "Notifications" -> new NotificationsPage();
+
+            case "Notifications" -> isManager()
+                    ? new NotificationsPage()
+                    : new NotificationsPage(currentUser.getUsername());
+
             default -> dashboard();
         };
 
@@ -237,11 +329,10 @@ public class FoodOrbitApp extends Application {
                     Double.MAX_VALUE);
         }
 
-        if (name.equals("Dashboard")) {
+        if (selectedPage.equals("Dashboard")) {
             refreshStats();
         }
     }
-
     private Node dashboard() {
 
         VBox body = new VBox(24);
@@ -257,14 +348,15 @@ public class FoodOrbitApp extends Application {
                 "✦  YOUR COMMAND CENTER");
         eyebrow.getStyleClass().add("hero-eyebrow");
 
-        Label headline = new Label(
-                "Deliver more. Manage smarter.");
+        Label headline = new Label(isManager()
+                ? "Deliver more. Manage smarter."
+                : "Good food is just around the corner.");
         headline.getStyleClass().add("hero-title");
         headline.setWrapText(true);
 
-        Label description = new Label(
-                "Everything you need to run your food " +
-                "delivery workflow, all in one place.");
+        Label description = new Label(isManager()
+                ? "Everything you need to run your food delivery workflow, all in one place."
+                : "Explore restaurants, place an order and follow its progress from here.");
 
         description.getStyleClass()
                 .add("hero-description");
@@ -295,27 +387,23 @@ public class FoodOrbitApp extends Application {
         revenueValue = new Label();
 
         HBox stats = new HBox(16);
-
-        stats.getChildren().addAll(
-                statCard(
-                        "TOTAL ORDERS",
-                        orderCount,
-                        "All customer orders",
-                        "▤"
-                ),
-                statCard(
-                        "COMPLETED",
-                        completedCount,
-                        "Delivered orders",
-                        "✓"
-                ),
-                statCard(
-                        "REVENUE",
-                        revenueValue,
-                        "Collected payments",
-                        "₪"
-                )
-        );
+        if (isManager()) {
+            stats.getChildren().addAll(
+                    statCard("TOTAL ORDERS", orderCount,
+                            "All customer orders", "▤"),
+                    statCard("COMPLETED", completedCount,
+                            "Delivered orders", "✓"),
+                    statCard("REVENUE", revenueValue,
+                            "Collected payments", "₪"));
+        } else {
+            stats.getChildren().addAll(
+                    statCard("MY ORDERS", orderCount,
+                            "Orders you have placed", "▤"),
+                    statCard("DELIVERED", completedCount,
+                            "Successfully delivered", "✓"),
+                    statCard("ACTIVE", revenueValue,
+                            "Currently in progress", "◷"));
+        }
 
         for (Node card : stats.getChildren()) {
             HBox.setHgrow(card, Priority.ALWAYS);
@@ -327,7 +415,8 @@ public class FoodOrbitApp extends Application {
 
         HBox extraStats = new HBox(16);
 
-        extraStats.getChildren().addAll(
+        if (isManager()) {
+            extraStats.getChildren().addAll(
                 statCard(
                         "ACTIVE ORDERS",
                         activeOrdersValue,
@@ -348,8 +437,9 @@ public class FoodOrbitApp extends Application {
                 )
         );
 
-        for (Node card : extraStats.getChildren()) {
-            HBox.setHgrow(card, Priority.ALWAYS);
+            for (Node card : extraStats.getChildren()) {
+                HBox.setHgrow(card, Priority.ALWAYS);
+            }
         }
 
         HBox sectionHeader = new HBox(15);
@@ -405,7 +495,16 @@ public class FoodOrbitApp extends Application {
                 )
         );
 
-        recentOrders.setItems(AppStore.get().orders());
+        if (isManager()) {
+            recentOrders.setItems(AppStore.get().orders());
+        } else {
+            javafx.collections.transformation.FilteredList<AppStore.CustomerOrder> myOrders =
+                    new javafx.collections.transformation.FilteredList<>(
+                            AppStore.get().orders(),
+                            order -> order.customer.equalsIgnoreCase(
+                                    currentUser.getUsername()));
+            recentOrders.setItems(myOrders);
+        }
 
         VBox tableContainer = new VBox(recentOrders);
         tableContainer.getStyleClass()
@@ -525,15 +624,22 @@ public class FoodOrbitApp extends Application {
 
         AppStore store = AppStore.get();
 
-        long totalOrders = store.orders().size();
+        java.util.List<AppStore.CustomerOrder> visibleOrders = isManager()
+                ? new java.util.ArrayList<>(store.orders())
+                : store.orders().stream()
+                    .filter(order -> order.customer.equalsIgnoreCase(
+                            currentUser.getUsername()))
+                    .toList();
 
-        long delivered = store.orders().stream()
+        long totalOrders = visibleOrders.size();
+
+        long delivered = visibleOrders.stream()
                 .filter(order ->
                         "Delivered".equals(
                                 order.getStatus()))
                 .count();
 
-        long activeOrders = store.orders().stream()
+        long activeOrders = visibleOrders.stream()
                 .filter(order ->
                         !"Delivered".equals(
                                 order.getStatus())
@@ -541,41 +647,36 @@ public class FoodOrbitApp extends Application {
                                 order.getStatus()))
                 .count();
 
-        long availableDrivers = store.drivers().stream()
+        long availableDrivers = isManager() ? store.drivers().stream()
                 .filter(Driver::isAvailable)
-                .count();
+                .count() : 0;
 
-        long unreadNotifications =
-                store.notifications().stream()
-                        .filter(notification ->
-                                "Unread".equals(
-                                        notification.getStatus()))
+        long unreadNotifications = store.notifications().stream()
+                        .filter(notification -> isManager()
+                                || notification.recipient.equalsIgnoreCase(
+                                        currentUser.getUsername()))
+                        .filter(notification -> "Unread".equals(
+                                notification.getStatus()))
                         .count();
 
-        double collectedRevenue = store.payments().stream()
+        double collectedRevenue = isManager() ? store.payments().stream()
                 .filter(payment ->
                         "Completed".equals(
                                 payment.getStatus()))
                 .mapToDouble(payment -> payment.amount)
-                .sum();
+                .sum() : 0.0;
 
-        orderCount.setText(
-                String.valueOf(totalOrders));
+        orderCount.setText(String.valueOf(totalOrders));
+        completedCount.setText(String.valueOf(delivered));
+        revenueValue.setText(isManager()
+                ? String.format("₪%.2f", collectedRevenue)
+                : String.valueOf(activeOrders));
 
-        completedCount.setText(
-                String.valueOf(delivered));
-
-        revenueValue.setText(
-                String.format("₪%.2f", collectedRevenue));
-
-        activeOrdersValue.setText(
-                String.valueOf(activeOrders));
-
-        availableDriversValue.setText(
-                String.valueOf(availableDrivers));
-
-        unreadNotificationsValue.setText(
-                String.valueOf(unreadNotifications));
+        if (isManager()) {
+            activeOrdersValue.setText(String.valueOf(activeOrders));
+            availableDriversValue.setText(String.valueOf(availableDrivers));
+            unreadNotificationsValue.setText(String.valueOf(unreadNotifications));
+        }
 
         if (recentOrders != null) {
             recentOrders.refresh();
