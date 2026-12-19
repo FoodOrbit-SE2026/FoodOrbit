@@ -680,4 +680,55 @@ class FoodOrbitAppTest {
         void verify(Stage stage, FoodOrbitApp app)
                 throws Exception;
     }
+    @Test
+void shouldSafelyRefreshStatsWhenRequiredFieldsAreNull()
+        throws Exception {
+
+    runOnJavaFXWithApp((stage, app) -> {
+
+        registerCustomer(stage, "coveragecustomer");
+
+        java.lang.reflect.Method refreshMethod =
+                FoodOrbitApp.class.getDeclaredMethod(
+                        "refreshStats");
+
+        refreshMethod.setAccessible(true);
+
+        String[] requiredFields = {
+                "currentUser",
+                "orderCount",
+                "completedCount",
+                "revenueValue",
+                "activeOrdersValue",
+                "availableDriversValue",
+                "unreadNotificationsValue"
+        };
+
+        for (String fieldName : requiredFields) {
+
+            java.lang.reflect.Field field =
+                    FoodOrbitApp.class.getDeclaredField(
+                            fieldName);
+
+            field.setAccessible(true);
+
+            Object originalValue = field.get(app);
+
+            assertNotNull(originalValue);
+
+            try {
+                field.set(app, null);
+
+                org.junit.jupiter.api.Assertions.assertDoesNotThrow(
+                        () -> refreshMethod.invoke(app));
+
+            } finally {
+                field.set(app, originalValue);
+            }
+        }
+
+        org.junit.jupiter.api.Assertions.assertDoesNotThrow(
+                () -> refreshMethod.invoke(app));
+    });
+}
 }
