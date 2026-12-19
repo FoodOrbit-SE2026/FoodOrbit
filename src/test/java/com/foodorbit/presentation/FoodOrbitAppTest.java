@@ -3,6 +3,7 @@ package com.foodorbit.presentation;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.lang.reflect.Method;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -24,25 +25,24 @@ import javafx.stage.Stage;
 
 class FoodOrbitAppTest {
 
-	@BeforeAll
-	static void initializeJavaFX() throws Exception {
+    @BeforeAll
+    static void initializeJavaFX() throws Exception {
 
-	    CountDownLatch latch = new CountDownLatch(1);
+        CountDownLatch latch = new CountDownLatch(1);
 
-	    try {
-	        Platform.startup(latch::countDown);
-	    } catch (IllegalStateException ex) {
-	        // JavaFX Toolkit was already initialized.
-	        Platform.runLater(latch::countDown);
-	    }
+        try {
+            Platform.startup(latch::countDown);
+        } catch (IllegalStateException ex) {
+            Platform.runLater(latch::countDown);
+        }
 
-	    assertTrue(
-	            latch.await(15, TimeUnit.SECONDS),
-	            "JavaFX Toolkit did not start"
-	    );
+        assertTrue(
+                latch.await(15, TimeUnit.SECONDS),
+                "JavaFX Toolkit did not start"
+        );
 
-	    Platform.setImplicitExit(false);
-	}
+        Platform.setImplicitExit(false);
+    }
 
     @Test
     void shouldCreateFoodOrbitAppSuccessfully() {
@@ -171,10 +171,13 @@ class FoodOrbitAppTest {
 
         runOnJavaFX(stage -> {
             BorderPane root = getRoot(stage);
+
             TextField username =
                     (TextField) root.lookup("#loginUsernameField");
+
             PasswordField password =
                     (PasswordField) root.lookup("#loginPasswordField");
+
             Button loginButton =
                     (Button) root.lookup("#loginButton");
 
@@ -183,26 +186,37 @@ class FoodOrbitAppTest {
             loginButton.fire();
 
             assertInstanceOf(LoginPage.class, root.getCenter());
-            Label feedback = (Label) root.lookup("#loginFeedback");
-            assertEquals("Invalid username or password.", feedback.getText());
+
+            Label feedback =
+                    (Label) root.lookup("#loginFeedback");
+
+            assertEquals(
+                    "Invalid username or password.",
+                    feedback.getText()
+            );
         });
     }
 
     @Test
-    void shouldShowClearMessageWhenLoginFieldsAreEmpty() throws Exception {
+    void shouldShowClearMessageWhenLoginFieldsAreEmpty()
+            throws Exception {
 
         runOnJavaFX(stage -> {
             BorderPane root = getRoot(stage);
+
             Button loginButton =
                     (Button) root.lookup("#loginButton");
 
             loginButton.fire();
 
-            Label feedback = (Label) root.lookup("#loginFeedback");
+            Label feedback =
+                    (Label) root.lookup("#loginFeedback");
+
             assertEquals(
                     "Enter your username and password.",
                     feedback.getText()
             );
+
             assertInstanceOf(LoginPage.class, root.getCenter());
         });
     }
@@ -212,19 +226,30 @@ class FoodOrbitAppTest {
             throws Exception {
 
         runOnJavaFX(stage -> {
+
             BorderPane root = getRoot(stage);
+
             ((Button) root.lookup("#showRegistrationButton")).fire();
 
             ((TextField) root.lookup("#registerUsernameField"))
                     .setText("customer2");
+
             ((PasswordField) root.lookup("#registerPasswordField"))
                     .setText("password123");
+
             ((PasswordField) root.lookup("#confirmPasswordField"))
                     .setText("different123");
+
             ((Button) root.lookup("#registerButton")).fire();
 
-            Label feedback = (Label) root.lookup("#loginFeedback");
-            assertEquals("The passwords do not match.", feedback.getText());
+            Label feedback =
+                    (Label) root.lookup("#loginFeedback");
+
+            assertEquals(
+                    "The passwords do not match.",
+                    feedback.getText()
+            );
+
             assertInstanceOf(LoginPage.class, root.getCenter());
         });
     }
@@ -233,26 +258,37 @@ class FoodOrbitAppTest {
     void shouldRegisterCustomerAndOpenWorkspace() throws Exception {
 
         runOnJavaFX(stage -> {
+
             BorderPane root = getRoot(stage);
+
             Button showRegistration =
                     (Button) root.lookup("#showRegistrationButton");
+
             showRegistration.fire();
 
             TextField username =
                     (TextField) root.lookup("#registerUsernameField");
+
             PasswordField password =
                     (PasswordField) root.lookup("#registerPasswordField");
+
             PasswordField confirmation =
                     (PasswordField) root.lookup("#confirmPasswordField");
+
             Button register =
                     (Button) root.lookup("#registerButton");
 
             username.setText("newcustomer");
             password.setText("customer123");
             confirmation.setText("customer123");
+
             register.fire();
 
-            assertEquals("Dashboard", getPageTitle(root).getText());
+            assertEquals(
+                    "Dashboard",
+                    getPageTitle(root).getText()
+            );
+
             assertNotNull(root.lookup("#logoutButton"));
         });
     }
@@ -261,28 +297,181 @@ class FoodOrbitAppTest {
     void shouldLogoutAndReturnToLoginPage() throws Exception {
 
         runOnJavaFX(stage -> {
+
             login(stage);
+
             BorderPane root = getRoot(stage);
-            Button logout = (Button) root.lookup("#logoutButton");
+
+            Button logout =
+                    (Button) root.lookup("#logoutButton");
+
             assertNotNull(logout);
+
             logout.fire();
+
             assertInstanceOf(LoginPage.class, root.getCenter());
         });
     }
 
-    private void login(Stage stage) {
+    // Additional customer navigation coverage tests.
+
+    @Test
+    void shouldAllowCustomerToNavigateToPermittedPages()
+            throws Exception {
+
+        runOnJavaFXWithApp((stage, app) -> {
+
+            registerCustomer(stage, "navigationcustomer");
+
+            BorderPane root = getRoot(stage);
+
+            String[] allowedPages = {
+                    "Dashboard",
+                    "Restaurants",
+                    "Orders",
+                    "Notifications"
+            };
+
+            for (String page : allowedPages) {
+
+                Button button = getNavigationButton(root, page);
+
+                assertNotNull(button);
+
+                button.fire();
+
+                assertEquals(
+                        page,
+                        getPageTitle(root).getText(),
+                        "Customer should be allowed to open " + page
+                );
+
+                assertTrue(
+                        button.getStyleClass()
+                                .contains("sidebar-button-active")
+                );
+
+                assertNotNull(getPageContent(root));
+
+                assertEquals(
+                        1,
+                        getPageHost(root).getChildren().size()
+                );
+            }
+        });
+    }
+
+    @Test
+    void shouldRedirectCustomerFromRestrictedManagerPages()
+            throws Exception {
+
+        runOnJavaFXWithApp((stage, app) -> {
+
+            registerCustomer(stage, "restrictedcustomer");
+
+            BorderPane root = getRoot(stage);
+
+            Method openMethod =
+                    FoodOrbitApp.class.getDeclaredMethod(
+                            "open",
+                            String.class
+                    );
+
+            openMethod.setAccessible(true);
+
+            String[] restrictedPages = {
+                    "Drivers",
+                    "Payments",
+                    "Catalog Management"
+            };
+
+            for (String page : restrictedPages) {
+
+                getNavigationButton(root, "Orders").fire();
+
+                assertEquals(
+                        "Orders",
+                        getPageTitle(root).getText()
+                );
+
+                openMethod.invoke(app, page);
+
+                assertEquals(
+                        "Dashboard",
+                        getPageTitle(root).getText(),
+                        "Customer must not access " + page
+                );
+
+                assertTrue(
+                        getNavigationButton(root, "Dashboard")
+                                .getStyleClass()
+                                .contains("sidebar-button-active")
+                );
+
+                assertNotNull(getPageContent(root));
+            }
+        });
+    }
+
+    private void registerCustomer(
+            Stage stage,
+            String customerUsername) {
+
         BorderPane root = getRoot(stage);
+
+        assertInstanceOf(LoginPage.class, root.getCenter());
+
+        Button showRegistration =
+                (Button) root.lookup("#showRegistrationButton");
+
+        assertNotNull(showRegistration);
+
+        showRegistration.fire();
+
+        TextField username =
+                (TextField) root.lookup("#registerUsernameField");
+
+        PasswordField password =
+                (PasswordField) root.lookup("#registerPasswordField");
+
+        PasswordField confirmation =
+                (PasswordField) root.lookup("#confirmPasswordField");
+
+        Button register =
+                (Button) root.lookup("#registerButton");
+
+        username.setText(customerUsername);
+        password.setText("customer123");
+        confirmation.setText("customer123");
+
+        register.fire();
+
+        assertEquals(
+                "Dashboard",
+                getPageTitle(root).getText()
+        );
+
+        assertNotNull(root.lookup("#logoutButton"));
+    }
+
+    private void login(Stage stage) {
+
+        BorderPane root = getRoot(stage);
+
         assertInstanceOf(LoginPage.class, root.getCenter());
 
         TextField username =
                 (TextField) root.lookup("#loginUsernameField");
+
         PasswordField password =
                 (PasswordField) root.lookup("#loginPasswordField");
+
         Button loginButton =
                 (Button) root.lookup("#loginButton");
 
         username.setText("manager");
         password.setText("FoodOrbit@2026");
+
         loginButton.fire();
     }
 
@@ -292,6 +481,7 @@ class FoodOrbitAppTest {
         runOnJavaFX(stage -> {
 
             login(stage);
+
             BorderPane root = getRoot(stage);
 
             Button button =
@@ -427,6 +617,14 @@ class FoodOrbitAppTest {
     private void runOnJavaFX(
             StageAssertion assertion) throws Exception {
 
+        runOnJavaFXWithApp(
+                (stage, app) -> assertion.verify(stage)
+        );
+    }
+
+    private void runOnJavaFXWithApp(
+            AppStageAssertion assertion) throws Exception {
+
         CountDownLatch latch = new CountDownLatch(1);
 
         AtomicReference<Throwable> error =
@@ -444,7 +642,7 @@ class FoodOrbitAppTest {
 
                 app.start(stage);
 
-                assertion.verify(stage);
+                assertion.verify(stage, app);
 
             } catch (Throwable exception) {
 
@@ -474,5 +672,12 @@ class FoodOrbitAppTest {
     private interface StageAssertion {
 
         void verify(Stage stage) throws Exception;
+    }
+
+    @FunctionalInterface
+    private interface AppStageAssertion {
+
+        void verify(Stage stage, FoodOrbitApp app)
+                throws Exception;
     }
 }
