@@ -333,6 +333,7 @@ public class FoodOrbitApp extends Application {
             refreshStats();
         }
     }
+
     private Node dashboard() {
 
         VBox body = new VBox(24);
@@ -435,7 +436,7 @@ public class FoodOrbitApp extends Application {
                         "Notifications to review",
                         "♧"
                 )
-        );
+            );
 
             for (Node card : extraStats.getChildren()) {
                 HBox.setHgrow(card, Priority.ALWAYS);
@@ -498,11 +499,13 @@ public class FoodOrbitApp extends Application {
         if (isManager()) {
             recentOrders.setItems(AppStore.get().orders());
         } else {
+            String username = currentUser.getUsername();
+
             javafx.collections.transformation.FilteredList<AppStore.CustomerOrder> myOrders =
                     new javafx.collections.transformation.FilteredList<>(
                             AppStore.get().orders(),
-                            order -> order.customer.equalsIgnoreCase(
-                                    currentUser.getUsername()));
+                            order -> username.equalsIgnoreCase(order.customer));
+
             recentOrders.setItems(myOrders);
         }
 
@@ -613,7 +616,8 @@ public class FoodOrbitApp extends Application {
 
     private void refreshStats() {
 
-        if (orderCount == null
+        if (currentUser == null
+                || orderCount == null
                 || completedCount == null
                 || revenueValue == null
                 || activeOrdersValue == null
