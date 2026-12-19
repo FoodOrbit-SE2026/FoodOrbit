@@ -336,7 +336,7 @@ public class LoginPage extends StackPane {
         try {
             Customer customer = new Customer(
                     "C-" + UUID.randomUUID(),
-                    username == null ? null : username.trim(),
+                   username.trim(),
                     password);
 
             authenticationService.registerUser(customer);
