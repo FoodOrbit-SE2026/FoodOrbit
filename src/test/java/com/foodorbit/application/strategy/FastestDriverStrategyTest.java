@@ -119,9 +119,4 @@ class FastestDriverStrategyTest {
         assertNull(result);
     }
 }
-		Mockito.when(driver.getAverageSpeedKmH()).thenReturn(Double.POSITIVE_INFINITY);
-		FastestDriverStrategy strategy = new FastestDriverStrategy();
-		Driver result = strategy.selectDriver(List.of(driver), 0, 0);
-		assertNull(result);
-	}
-}
+		
