@@ -1,4 +1,3 @@
-
 package com.foodorbit.application.order;
 
 import java.time.Clock;
@@ -7,11 +6,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import com.foodorbit.application.payment.CashPaymentService;
+import com.foodorbit.application.pricing.PricingStrategy;
 import com.foodorbit.domain.model.Order;
 import com.foodorbit.domain.model.OrderItem;
 import com.foodorbit.domain.model.OrderStatus;
 import com.foodorbit.domain.order.OrderType;
-import com.foodorbit.application.pricing.PricingStrategy;
+
 /**
  * Provides services for creating, pricing, and managing customer orders.
  */
@@ -62,10 +62,7 @@ public class OrderService {
             double deliveryRatePerKilometer,
             double expressDeliveryFee) {
 
-        if (clock == null) {
-            throw new IllegalArgumentException(
-                    "Clock cannot be null.");
-        }
+        requireNonNullClock(clock);
 
         this.orders = new ArrayList<>();
         this.clock = clock;
@@ -85,10 +82,7 @@ public class OrderService {
     public OrderService(
             Clock clock, double deliveryRatePerKilometer) {
 
-        if (clock == null) {
-            throw new IllegalArgumentException(
-                    "Clock cannot be null.");
-        }
+        requireNonNullClock(clock);
 
         this.orders = new ArrayList<>();
         this.clock = clock;
@@ -103,73 +97,7 @@ public class OrderService {
      * @throws IllegalArgumentException if the order is invalid
      */
     public void addOrder(Order order) {
-        if (order == null) {
-            throw new IllegalArgumentException(
-                    "Order cannot be null.");
-        }
-
-        if (order.getId() == null
-                || order.getId().trim().isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Order ID cannot be empty.");
-        }
-
-        if (findOrderById(order.getId()) != null) {
-            throw new IllegalArgumentException(
-                    "An order with this ID already exists.");
-        }
-
-        if (order.getStatus() != OrderStatus.PENDING) {
-            throw new IllegalArgumentException(
-                    "A new order must have Pending status.");
-        }
-
-        if (order.getOrderType() == null) {
-            throw new IllegalArgumentException(
-                    "Order type cannot be null.");
-        }
-
-        if (order.getOrderType() == OrderType.SCHEDULED) {
-            LocalDateTime scheduledTime =
-                    order.getScheduledDeliveryTime();
-            LocalDateTime currentTime = LocalDateTime.now(clock);
-
-            if (scheduledTime == null
-                    || !scheduledTime.isAfter(currentTime)) {
-                throw new IllegalArgumentException(
-                        "Scheduled delivery time must be in the future.");
-            }
-        }
-
-        if (order.getItems().isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Order cannot be empty.");
-        }
-
-        if (!order.getRestaurant().isOpen()) {
-            throw new IllegalArgumentException(
-                    "Restaurant is closed.");
-        }
-
-        if (!order.getRestaurant().isWithinDeliveryZone()) {
-            throw new IllegalArgumentException(
-                    "Restaurant is outside the delivery zone.");
-        }
-
-        for (OrderItem item : order.getItems()) {
-            if (!item.getMenuItem().isAvailable()) {
-                throw new IllegalArgumentException(
-                        "Menu item is not available: "
-                                + item.getMenuItem().getName());
-            }
-        }
-
-        if (order.getTotal()
-                < order.getRestaurant().getMinimumOrderValue()) {
-            throw new IllegalArgumentException(
-                    "Order does not meet the minimum order value.");
-        }
-
+        validateOrder(order);
         orders.add(order);
     }
 
@@ -249,12 +177,7 @@ public class OrderService {
     public void changeOrderStatus(
             String orderId, OrderStatus newStatus) {
 
-        Order order = findOrderById(orderId);
-
-        if (order == null) {
-            throw new IllegalArgumentException(
-                    "Order not found.");
-        }
+        Order order = requireExistingOrder(orderId);
 
         if (newStatus == null) {
             throw new IllegalArgumentException(
@@ -272,12 +195,7 @@ public class OrderService {
      * @throws IllegalStateException if the order is not pending
      */
     public void cancelOrder(String orderId) {
-        Order order = findOrderById(orderId);
-
-        if (order == null) {
-            throw new IllegalArgumentException(
-                    "Order not found.");
-        }
+        Order order = requireExistingOrder(orderId);
 
         if (order.getStatus() != OrderStatus.PENDING) {
             throw new IllegalStateException(
@@ -286,6 +204,7 @@ public class OrderService {
 
         order.setStatus(OrderStatus.CANCELLED);
     }
+
     public boolean processCashPayment(
             Order order,
             PricingStrategy strategy,
@@ -303,5 +222,97 @@ public class OrderService {
 
         return paymentService.processPayment(
                 finalTotal, paidAmount);
+    }
+
+    private void requireNonNullClock(Clock clock) {
+        if (clock == null) {
+            throw new IllegalArgumentException(
+                    "Clock cannot be null.");
+        }
+    }
+
+    private Order requireExistingOrder(String orderId) {
+        Order order = findOrderById(orderId);
+        if (order == null) {
+            throw new IllegalArgumentException(
+                    "Order not found.");
+        }
+        return order;
+    }
+
+    private void validateOrder(Order order) {
+        if (order == null) {
+            throw new IllegalArgumentException(
+                    "Order cannot be null.");
+        }
+
+        if (order.getId() == null
+                || order.getId().trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Order ID cannot be empty.");
+        }
+
+        if (findOrderById(order.getId()) != null) {
+            throw new IllegalArgumentException(
+                    "An order with this ID already exists.");
+        }
+
+        if (order.getStatus() != OrderStatus.PENDING) {
+            throw new IllegalArgumentException(
+                    "A new order must have Pending status.");
+        }
+
+        if (order.getOrderType() == null) {
+            throw new IllegalArgumentException(
+                    "Order type cannot be null.");
+        }
+
+        validateScheduledDeliveryTime(order);
+        validateRestaurantAndItems(order);
+    }
+
+    private void validateScheduledDeliveryTime(Order order) {
+        if (order.getOrderType() == OrderType.SCHEDULED) {
+            LocalDateTime scheduledTime =
+                    order.getScheduledDeliveryTime();
+            LocalDateTime currentTime = LocalDateTime.now(clock);
+
+            if (scheduledTime == null
+                    || !scheduledTime.isAfter(currentTime)) {
+                throw new IllegalArgumentException(
+                        "Scheduled delivery time must be in the future.");
+            }
+        }
+    }
+
+    private void validateRestaurantAndItems(Order order) {
+        if (order.getItems().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Order cannot be empty.");
+        }
+
+        if (!order.getRestaurant().isOpen()) {
+            throw new IllegalArgumentException(
+                    "Restaurant is closed.");
+        }
+
+        if (!order.getRestaurant().isWithinDeliveryZone()) {
+            throw new IllegalArgumentException(
+                    "Restaurant is outside the delivery zone.");
+        }
+
+        for (OrderItem item : order.getItems()) {
+            if (!item.getMenuItem().isAvailable()) {
+                throw new IllegalArgumentException(
+                        "Menu item is not available: "
+                                + item.getMenuItem().getName());
+            }
+        }
+
+        if (order.getTotal()
+                < order.getRestaurant().getMinimumOrderValue()) {
+            throw new IllegalArgumentException(
+                    "Order does not meet the minimum order value.");
+        }
     }
 }

@@ -1,0 +1,13 @@
+com.foodorbit.application.auth
+com.foodorbit.application.catalog
+com.foodorbit.application.notification
+com.foodorbit.application.order
+com.foodorbit.application.payment
+com.foodorbit.application.pricing
+com.foodorbit.application.service
+com.foodorbit.application.strategy
+com.foodorbit.domain.driver
+com.foodorbit.domain.model
+com.foodorbit.domain.order
+com.foodorbit.persistence
+com.foodorbit.presentation
