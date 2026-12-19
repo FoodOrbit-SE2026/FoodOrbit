@@ -1,7 +1,7 @@
-
 package com.foodorbit.domain.model;
-import com.foodorbit.domain.order.OrderType;
+
 import com.foodorbit.domain.driver.Driver;
+import com.foodorbit.domain.order.OrderType;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -35,6 +35,8 @@ public class Order {
 
     /** The requested delivery time for a scheduled order. */
     private LocalDateTime scheduledDeliveryTime;
+
+    /** The driver assigned to deliver the order. */
     private Driver assignedDriver;
 
     /**
@@ -139,52 +141,25 @@ public class Order {
                     "Order status cannot be null.");
         }
 
-        boolean validTransition = false;
-
-        switch (this.status) {
-            case PENDING:
-                validTransition =
-                        status == OrderStatus.CONFIRMED
-                        || status == OrderStatus.CANCELLED;
-                break;
-
-            case CONFIRMED:
-                validTransition =
-                        status == OrderStatus.PREPARING;
-                break;
-
-            case PREPARING:
-                validTransition =
-                        status == OrderStatus.READY;
-                break;
-
-            case READY:
-                validTransition =
-                        status == OrderStatus.OUT_FOR_DELIVERY;
-                break;
-
-            case OUT_FOR_DELIVERY:
-                validTransition =
-                        status == OrderStatus.DELIVERED;
-                break;
-
-            case DELIVERED:
-            case CANCELLED:
-                validTransition = false;
-                break;
-
-            default:
-                validTransition = false;
-                break;
-        }
-
-        if (!validTransition) {
+        if (!canTransitionTo(status)) {
             throw new IllegalArgumentException(
                     "Invalid order status transition from "
-                    + this.status + " to " + status + ".");
+                            + this.status + " to " + status + ".");
         }
 
         this.status = status;
+    }
+
+    private boolean canTransitionTo(OrderStatus nextStatus) {
+        return switch (this.status) {
+            case PENDING -> nextStatus == OrderStatus.CONFIRMED
+                    || nextStatus == OrderStatus.CANCELLED;
+            case CONFIRMED -> nextStatus == OrderStatus.PREPARING;
+            case PREPARING -> nextStatus == OrderStatus.READY;
+            case READY -> nextStatus == OrderStatus.OUT_FOR_DELIVERY;
+            case OUT_FOR_DELIVERY -> nextStatus == OrderStatus.DELIVERED;
+            case DELIVERED, CANCELLED -> false;
+        };
     }
 
     /**
@@ -317,9 +292,11 @@ public class Order {
 
         return total;
     }
+
     public Driver getAssignedDriver() {
         return assignedDriver;
     }
+
     public void assignDriver(Driver driver) {
         if (driver == null) {
             throw new IllegalArgumentException("Driver cannot be null");
