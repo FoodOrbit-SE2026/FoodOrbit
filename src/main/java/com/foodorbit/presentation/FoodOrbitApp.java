@@ -690,4 +690,63 @@ public class FoodOrbitApp extends Application {
     public static void main(String[] args) {
         launch(args);
     }
+   @Test
+void shouldSafelyRefreshStatsWhenRequiredFieldsAreNull()
+        throws Exception {
+
+    runOnJavaFXWithApp((stage, app) -> {
+
+        login(stage);
+
+        Method refreshMethod =
+                FoodOrbitApp.class.getDeclaredMethod(
+                        "refreshStats"
+                );
+
+        refreshMethod.setAccessible(true);
+
+        String[] requiredFields = {
+                "currentUser",
+                "orderCount",
+                "completedCount",
+                "revenueValue",
+                "activeOrdersValue",
+                "availableDriversValue",
+                "unreadNotificationsValue"
+        };
+
+        for (String fieldName : requiredFields) {
+
+            java.lang.reflect.Field field =
+                    FoodOrbitApp.class.getDeclaredField(
+                            fieldName
+                    );
+
+            field.setAccessible(true);
+
+            Object originalValue = field.get(app);
+
+            assertNotNull(originalValue, fieldName);
+
+            try {
+
+                field.set(app, null);
+
+                assertDoesNotThrow(
+                        () -> refreshMethod.invoke(app),
+                        "refreshStats must safely handle "
+                                + fieldName + " being null"
+                );
+
+            } finally {
+
+                field.set(app, originalValue);
+            }
+        }
+
+        assertDoesNotThrow(
+                () -> refreshMethod.invoke(app)
+        );
+    });
+} 
 }
